@@ -43,7 +43,7 @@ workSessionSchema.index(
 
 ## HTTP surface
 
-Paths below are relative to /api. The health endpoint starts in Sprint 01. The remaining endpoints describe later sprints. The final app may split controller files without changing these paths.
+Paths below are relative to /api. Health, authentication, and employee management are implemented. Attendance and report endpoints describe later sprints.
 
 | Method and path | Access | Input and success |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ Paths below are relative to /api. The health endpoint starts in Sprint 01. The r
 | GET /auth/me | Signed in, including restricted | 200 with id, fullName, email, role and mustChangePassword. |
 | POST /auth/change-password | Signed in, including restricted | currentPassword and newPassword. 200 with safe account data and a replacement session cookie. |
 | POST /auth/logout | Signed in, including restricted | Empty JSON object. 204 after revocation and cookie clearing. |
-| GET /employees | Admin | Optional search by name and status. 200 with safe summaries, including inactive records. |
+| GET /employees | Admin | Optional literal name `search`, `status` (active or inactive), `page` (default 1), and `limit` (default 20, max 100). 200 with `employees` and `pagination` (`page`, `limit`, `total`, `totalPages`). |
 | POST /employees | Admin | employeeCode, fullName, email, phone, department and designation. 201 with safe profile and temporaryPassword once. |
 | GET /employees/:id | Admin | 200 with one employee profile. |
 | PATCH /employees/:id | Admin | One or more editable fields from fullName, email, phone, department and designation. 200 with updated profile. |
@@ -61,6 +61,8 @@ Paths below are relative to /api. The health endpoint starts in Sprint 01. The r
 | POST /me/check-in | Employee | Empty JSON object. 201 with new session. |
 | POST /me/check-out | Employee | sessionId only. 200 with closed session. |
 | GET /reports/attendance | Admin | Required employeeId and month=YYYY-MM. 200 with report for that employee, including inactive profiles. |
+
+Employee routes require an active admin session with password replacement completed. Profiles expose only the ID, employee code, name, email, phone, department, designation, and active status. Updates apply to active employees and keep the code fixed. Deactivating an already inactive employee returns 204 without changing the session version again. Admin IDs return 404 on employee routes.
 
 Typical daily response for a completed day, shown inside the report’s days array. Each session ID refers to the original record. When a session spans a boundary, return a clipped segment on each affected day. Use null for the actual end of unfinished work.
 

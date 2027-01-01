@@ -144,6 +144,184 @@ h1 {
   color: var(--muted-foreground);
 }
 
+.directory {
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 3rem);
+}
+
+.directory-header,
+.directory-title,
+.directory-filters,
+.directory-pagination,
+.employee-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.directory-header,
+.directory-title {
+  justify-content: space-between;
+}
+
+.directory-header {
+  padding-bottom: 1rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.directory-header .sign-out {
+  margin: 0;
+}
+
+.directory-header .sign-out button {
+  justify-self: start;
+}
+
+.directory-brand {
+  text-decoration: none;
+}
+
+.directory h1 {
+  overflow-wrap: anywhere;
+  font-size: clamp(2rem, 7vw, 3rem);
+}
+
+.directory a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.directory-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: var(--radius);
+  padding: 0.5rem 0.875rem;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  text-decoration: none;
+}
+
+.directory-filters {
+  align-items: end;
+  margin: 1rem 0;
+}
+
+.directory-filters label {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
+}
+
+.directory-filters label:first-child {
+  flex: 1 1 16rem;
+}
+
+.directory-filters input,
+.directory-filters select {
+  min-height: 44px;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--card);
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+}
+
+.directory button {
+  min-height: 44px;
+}
+
+.employee-list,
+.employee-details,
+.employee-form {
+  margin: 1rem 0;
+  padding: 1rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.employee-list {
+  list-style: none;
+}
+
+.employee-list li {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.employee-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.employee-list a {
+  font-weight: 600;
+}
+
+.employee-list p {
+  margin: 0.125rem 0 0;
+  color: var(--muted-foreground);
+}
+
+.employee-status {
+  border-radius: 1rem;
+  padding: 0.25rem 0.625rem;
+  background: var(--muted);
+  font-size: 0.875rem;
+}
+
+.employee-status[data-active="true"] {
+  background: var(--secondary);
+}
+
+.employee-details,
+.employee-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+}
+
+.employee-details dt {
+  font-weight: 600;
+}
+
+.employee-details dd {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.employee-form .employee-actions,
+.employee-form > [role="alert"] {
+  grid-column: 1 / -1;
+}
+
+.employee-dialog {
+  width: min(30rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--foreground);
+}
+
+.employee-dialog::backdrop {
+  background: rgb(16 63 54 / 45%);
+}
+
+.employee-dialog h2 {
+  margin-top: 0;
+  font-size: 1.5rem;
+}
+
 @theme inline {
   --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);

@@ -88,7 +88,7 @@ const changeSchema = z
     },
   );
 
-function SignOut() {
+export function SignOut() {
   const logout = useAccountMutation("logout");
 
   return (

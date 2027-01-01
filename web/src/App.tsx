@@ -8,6 +8,12 @@ import {
   Login,
 } from "@/features/auth/screens";
 import { sessionQuery } from "@/features/auth/session";
+import { EmployeeLayout, EmployeeList } from "@/features/employees/directory";
+import {
+  EmployeeCreate,
+  EmployeeEdit,
+  EmployeeProfile,
+} from "@/features/employees/profile";
 
 export default function App() {
   const session = useQuery(sessionQuery);
@@ -51,12 +57,24 @@ export default function App() {
       </Routes>
     );
   }
-  const home = account.role === "ADMIN" ? "/employees" : "/today";
+  if (account.role === "ADMIN") {
+    return (
+      <Routes>
+        <Route path="/employees" element={<EmployeeLayout />}>
+          <Route index element={<EmployeeList />} />
+          <Route path="new" element={<EmployeeCreate />} />
+          <Route path=":id" element={<EmployeeProfile />} />
+          <Route path=":id/edit" element={<EmployeeEdit />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/employees" replace />} />
+      </Routes>
+    );
+  }
 
   return (
     <Routes>
-      <Route path={home} element={<Dashboard account={account} />} />
-      <Route path="*" element={<Navigate to={home} replace />} />
+      <Route path="/today" element={<Dashboard account={account} />} />
+      <Route path="*" element={<Navigate to="/today" replace />} />
     </Routes>
   );
 }

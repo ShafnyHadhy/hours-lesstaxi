@@ -5,14 +5,28 @@ import {
 } from "@tanstack/react-query";
 import { ApiError, authRequest, type Account } from "./api";
 
+const sessionKey = ["session"] as const;
+
 export const sessionQuery = queryOptions({
-  queryKey: ["session"],
+  queryKey: sessionKey,
   networkMode: "always",
-  queryFn: async () => {
+  queryFn: async ({ client }) => {
     try {
-      return await authRequest<Account>("me");
+      const account = await authRequest<Account>("me");
+      const previous = client.getQueryData<Account | null>(sessionKey);
+      if (previous && previous.id !== account.id) {
+        client.removeQueries({
+          predicate: (query) => query.meta?.private === true,
+        });
+      }
+      return account;
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) return null;
+      if (error instanceof ApiError && error.status === 401) {
+        client.removeQueries({
+          predicate: (query) => query.meta?.private === true,
+        });
+        return null;
+      }
       throw error;
     }
   },
@@ -38,6 +52,11 @@ export function useAccountMutation(
     },
     onSuccess: async (account) => {
       await client.cancelQueries({ queryKey: sessionQuery.queryKey });
+      if (action === "logout" || action === "login") {
+        client.removeQueries({
+          predicate: (query) => query.meta?.private === true,
+        });
+      }
       client.setQueryData(sessionQuery.queryKey, account);
     },
     onError: (error) => {

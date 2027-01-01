@@ -5,9 +5,14 @@ import express, {
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { isDatabaseReady } from "./database.js";
-import { protectWrites } from "./modules/auth/middleware.js";
+import {
+  authenticate,
+  protectWrites,
+  requireRole,
+} from "./modules/auth/middleware.js";
 import { createAuthRouter } from "./modules/auth/routes.js";
-import type { AuthConfig } from "./modules/auth/session.js";
+import { createSessions, type AuthConfig } from "./modules/auth/session.js";
+import { createEmployeeRouter } from "./modules/employees/routes.js";
 import { userStore, type UserStore } from "./modules/users/user.js";
 
 const notFound: RequestHandler = (_request, response) => {
@@ -77,12 +82,16 @@ export function createApp(
   });
 
   if (auth) {
+    const store = auth.store ?? userStore;
     application.use(
       "/api/auth",
-      createAuthRouter(
-        auth.config,
-        auth.store ?? userStore,
-        checkDatabaseReady,
+      createAuthRouter(auth.config, store, checkDatabaseReady),
+    );
+    application.use(
+      "/api/employees",
+      createEmployeeRouter(
+        authenticate(store, createSessions(auth.config), checkDatabaseReady),
+        requireRole("ADMIN"),
       ),
     );
   }

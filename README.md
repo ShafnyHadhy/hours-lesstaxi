@@ -1,8 +1,8 @@
 # Hours
 
-A Mini HR and attendance system for LessTaxi. The current sprint supports admin
-and employee sign-in, first-login password replacement, and role-specific
-dashboard placeholders.
+A Mini HR and attendance system for LessTaxi. Admins can create, search, view,
+edit, and deactivate employees. Employees sign in and replace their temporary
+password before reaching their dashboard.
 
 ## Prerequisites
 
@@ -77,8 +77,7 @@ npm run seed:admin --workspace @hours/api
 
 The seed command creates an admin for the normalized email. Repeating it
 preserves the existing admin and password. It rejects an employee email.
-Remove the seed password from `api/.env` after a successful run. Employee
-accounts need an existing user record until the employee creation flow is built.
+Remove the seed password from `api/.env` after a successful run.
 
 ## Start the applications
 
@@ -91,6 +90,18 @@ npm run dev
 - API readiness: <http://127.0.0.1:3001/api/ready>
 
 Stop both development processes with Ctrl+C.
+
+## Manage employees
+
+Sign in as an admin and open the employee directory. Use **Add employee** to
+create an account. Copy the generated temporary password from the confirmation
+dialog and share it privately with the employee. The password is shown once
+and the employee must replace it on first sign-in.
+
+Search by a literal part of the employee's full name, filter by status, or
+move through the result pages. An active profile can be edited. Employee codes
+are fixed after creation. Deactivation preserves the record and revokes all of
+the employee's sessions. Inactive profiles remain visible and read-only.
 
 ## Checks
 
@@ -105,15 +116,19 @@ npm run format:check
 
 Use `npm run format` to format API, web, and root project files.
 
-Vitest and Supertest exercise the real auth routers, JWT and password
-handling with an in-memory user store. The tests never connect to Atlas.
-Use a disposable local MongoDB to verify indexes and conditional updates on
-the actual Mongoose model.
+The auth suite exercises the real auth router with an in-memory user store.
+The employee suite starts a disposable MongoDB process on loopback and tests
+the real Mongoose model, indexes, and conditional writes. It uses its own
+connection URI independently of `api/.env`.
+
+On the first run, the employee suite downloads MongoDB 8.0.12 if needed. To
+use an existing compatible `mongod` binary instead, set
+`MONGOMS_SYSTEM_BINARY` to the absolute path of that executable before
+running `npm test`. The suite starts and stops its own instance.
 
 ## Planned for later sprints
 
-Employee management, attendance, reports, and deployment are planned for
-later sprints.
+Attendance, reports, and deployment are planned for later sprints.
 
 ## Request and database flow
 
