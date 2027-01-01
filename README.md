@@ -1,8 +1,8 @@
 # Hours
 
 A Mini HR and attendance system for LessTaxi. Admins can create, search, view,
-edit, and deactivate employees. Employees sign in and replace their temporary
-password before reaching their dashboard.
+edit, and deactivate employees. Employees replace their temporary password
+before using Today and Attendance History.
 
 ## Prerequisites
 
@@ -103,6 +103,26 @@ move through the result pages. An active profile can be edited. Employee codes
 are fixed after creation. Deactivation preserves the record and revokes all of
 the employee's sessions. Inactive profiles remain visible and read-only.
 
+## Record attendance
+
+Employees open **Today** to check in or check out and **History** to browse
+their sessions by month. The server records check-in and checkout timestamps
+in UTC. Dates and times on both screens use Asia/Colombo. Employees can
+record multiple sessions each day. Breaks and open sessions contribute zero
+to completed totals.
+
+An open session stays available for checkout after local midnight. Today
+shows its live elapsed time separately. History shows open sessions under
+their start date. Completed overnight sessions are split at local midnight,
+and a selected month includes only its overlapping time. Totals are summed
+in milliseconds before display. Positive totals under a minute display as
+`<1 min`.
+
+Deactivation preserves attendance history, including an open session with no
+checkout. The employee loses access and the unclosed time contributes zero
+to completed totals. Administrative review of unclosed sessions belongs to a
+later sprint.
+
 ## Checks
 
 ```sh
@@ -117,24 +137,26 @@ npm run format:check
 Use `npm run format` to format API, web, and root project files.
 
 The auth suite exercises the real auth router with an in-memory user store.
-The employee suite starts a disposable MongoDB process on loopback and tests
-the real Mongoose model, indexes, and conditional writes. It uses its own
-connection URI independently of `api/.env`.
+The employee and attendance suites start disposable MongoDB processes on
+loopback and exercise the real models, indexes, and concurrent writes. Each
+suite uses its own connection URI independently of `api/.env`. The pure time
+tests also run all cases in `docs/attendance-cases.json`.
 
-On the first run, the employee suite downloads MongoDB 8.0.12 if needed. To
+On the first run, the integration suites download MongoDB 8.0.12 if needed. To
 use an existing compatible `mongod` binary instead, set
 `MONGOMS_SYSTEM_BINARY` to the absolute path of that executable before
-running `npm test`. The suite starts and stops its own instance.
+running `npm test`. Each integration suite starts and stops its own instance.
 
 ## Planned for later sprints
 
-Attendance, reports, and deployment are planned for later sprints.
+Admin reports and deployment are planned for later sprints.
 
 ## Request and database flow
 
 The browser calls relative `/api` URLs. Vite forwards them to Express at
 `http://127.0.0.1:3001`. `GET /api/health` checks liveness and
-`GET /api/ready` checks database readiness. The browser restores its
+`GET /api/ready` checks the database connection and user and attendance index
+initialization. The browser restores its
 session through `GET /api/auth/me` before rendering a protected page.
 
 Login normalizes the email and verifies the password using bcrypt. Failed

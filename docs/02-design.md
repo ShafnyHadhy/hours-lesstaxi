@@ -43,7 +43,7 @@ workSessionSchema.index(
 
 ## HTTP surface
 
-Paths below are relative to /api. Health, authentication, and employee management are implemented. Attendance and report endpoints describe later sprints.
+Paths below are relative to /api. Health, authentication, employee management, and personal attendance are implemented. The admin report endpoint is planned for a later sprint.
 
 | Method and path | Access | Input and success |
 | --- | --- | --- |
@@ -57,12 +57,15 @@ Paths below are relative to /api. Health, authentication, and employee managemen
 | GET /employees/:id | Admin | 200 with one employee profile. |
 | PATCH /employees/:id | Admin | One or more editable fields from fullName, email, phone, department and designation. 200 with updated profile. |
 | POST /employees/:id/deactivate | Admin | Empty JSON object. 204. Never target an admin. |
-| GET /me/attendance | Employee | Optional month=YYYY-MM, default current local month. 200 with personal report and current activeSession, even if it started earlier. |
-| POST /me/check-in | Employee | Empty JSON object. 201 with new session. |
-| POST /me/check-out | Employee | sessionId only. 200 with closed session. |
+| GET /me/attendance | Employee | Optional `month=YYYY-MM` (years 1000–9999), default current local month. 200 with `month`, `timeZone`, grouped `days`, `completedMs`, and current `activeSession`. One month bounds the response, with no pagination of day rows. |
+| GET /me/attendance/today | Employee | 200 with `date`, `timeZone`, `serverTime`, `sessions`, `completedMs`, and current `activeSession`, including an overnight check-in. |
+| POST /me/check-in | Employee | Empty JSON object. 201 with `session` and `activeSession`. |
+| POST /me/check-out | Employee | `sessionId` only. 200 with the closed `session` and null `activeSession`. |
 | GET /reports/attendance | Admin | Required employeeId and month=YYYY-MM. 200 with report for that employee, including inactive profiles. |
 
 Employee routes require an active admin session with password replacement completed. Profiles expose only the ID, employee code, name, email, phone, department, designation, and active status. Updates apply to active employees and keep the code fixed. Deactivating an already inactive employee returns 204 without changing the session version again. Admin IDs return 404 on employee routes.
+
+Personal attendance requires an active employee session with password replacement completed. The API derives ownership from that session and requires the existing CSRF checks for writes. `activeSession` is null when checked out. A deactivated employee loses access while their work sessions retain their original timestamps. An open session remains unclosed and contributes zero completed time.
 
 Typical daily response for a completed day, shown inside the report’s days array. Each session ID refers to the original record. When a session spans a boundary, return a clipped segment on each affected day. Use null for the actual end of unfinished work.
 
