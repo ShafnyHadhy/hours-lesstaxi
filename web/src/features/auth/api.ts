@@ -10,25 +10,28 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code?: string,
   ) {
     super(message);
   }
 }
 
-export async function authRequest<T>(
-  action: "me" | "login" | "logout" | "change-password",
-  body?: Record<string, string>,
+export async function apiRequest<T>(
+  path: string,
+  options?: { method: "POST" | "PATCH"; body: Record<string, string> },
+  signal?: AbortSignal,
 ): Promise<T> {
   let response: Response;
+  const timeout = AbortSignal.timeout(15_000);
   try {
-    response = await fetch(`/api/auth/${action}`, {
+    response = await fetch(`/api/${path}`, {
       credentials: "same-origin",
       cache: "no-store",
-      signal: AbortSignal.timeout(15_000),
-      ...(body && {
-        method: "POST",
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      ...(options && {
+        method: options.method,
         headers: { "Content-Type": "application/json", "X-Hours-CSRF": "1" },
-        body: JSON.stringify(body),
+        body: JSON.stringify(options.body),
       }),
     });
   } catch {
@@ -43,7 +46,15 @@ export async function authRequest<T>(
     throw new ApiError(
       response.status,
       result.error?.message ?? "Request failed.",
+      result.error?.code,
     );
   }
   return result as T;
+}
+
+export function authRequest<T>(
+  action: "me" | "login" | "logout" | "change-password",
+  body?: Record<string, string>,
+): Promise<T> {
+  return apiRequest<T>(`auth/${action}`, body && { method: "POST", body });
 }
