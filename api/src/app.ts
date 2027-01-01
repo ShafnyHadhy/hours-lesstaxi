@@ -12,6 +12,7 @@ import {
 } from "./modules/auth/middleware.js";
 import { createAuthRouter } from "./modules/auth/routes.js";
 import { createSessions, type AuthConfig } from "./modules/auth/session.js";
+import { createAttendanceRouter } from "./modules/attendance/routes.js";
 import { createEmployeeRouter } from "./modules/employees/routes.js";
 import { userStore, type UserStore } from "./modules/users/user.js";
 
@@ -54,6 +55,7 @@ const errorHandler: ErrorRequestHandler = (
 export function createApp(
   checkDatabaseReady: () => boolean = isDatabaseReady,
   auth?: { config: AuthConfig; store?: UserStore },
+  checkAttendanceReady?: () => boolean,
 ) {
   const application = express();
 
@@ -73,7 +75,7 @@ export function createApp(
   });
 
   application.get("/api/ready", (_request, response) => {
-    if (checkDatabaseReady()) {
+    if (checkDatabaseReady() && (checkAttendanceReady?.() ?? true)) {
       response.status(200).json({ status: "ready" });
       return;
     }
@@ -83,6 +85,7 @@ export function createApp(
 
   if (auth) {
     const store = auth.store ?? userStore;
+    const sessions = createSessions(auth.config);
     application.use(
       "/api/auth",
       createAuthRouter(auth.config, store, checkDatabaseReady),
@@ -90,8 +93,19 @@ export function createApp(
     application.use(
       "/api/employees",
       createEmployeeRouter(
-        authenticate(store, createSessions(auth.config), checkDatabaseReady),
+        authenticate(store, sessions, checkDatabaseReady),
         requireRole("ADMIN"),
+      ),
+    );
+    application.use(
+      "/api/me",
+      createAttendanceRouter(
+        authenticate(
+          store,
+          sessions,
+          () => checkDatabaseReady() && (checkAttendanceReady?.() ?? false),
+        ),
+        requireRole("EMPLOYEE"),
       ),
     );
   }
