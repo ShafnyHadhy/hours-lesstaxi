@@ -3,7 +3,6 @@ import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
-import type { Account } from "./api";
 import { useAccountMutation } from "./session";
 
 export function HoursCard({
@@ -215,19 +214,6 @@ export function ChangePassword() {
           {change.isPending ? "Updating…" : "Update password"}
         </Button>
       </form>
-      <SignOut />
-    </HoursCard>
-  );
-}
-
-export function Dashboard({ account }: { account: Account }) {
-  return (
-    <HoursCard
-      title={
-        account.role === "ADMIN" ? "Admin dashboard" : "Employee dashboard"
-      }
-    >
-      <p className="description">Signed in as {account.fullName}.</p>
       <SignOut />
     </HoursCard>
   );

@@ -322,6 +322,96 @@ h1 {
   font-size: 1.5rem;
 }
 
+.attendance-nav,
+.attendance-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.attendance-status {
+  justify-content: space-between;
+}
+
+.attendance-nav a {
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+
+.attendance-nav a[aria-current="page"] {
+  background: var(--secondary);
+  font-weight: 600;
+}
+
+.attendance-card {
+  margin: 1rem 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.attendance-card h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.attendance-card p {
+  margin: 0.5rem 0 0;
+}
+
+.attendance-zone {
+  color: var(--muted-foreground);
+}
+
+.attendance-total {
+  font-weight: 600;
+}
+
+.attendance-digits {
+  font-variant-numeric: tabular-nums;
+}
+
+.attendance-sessions {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attendance-sessions li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.attendance-month {
+  display: grid;
+  width: fit-content;
+  max-width: 100%;
+  gap: 0.375rem;
+  margin: 1rem 0;
+}
+
+.attendance-month input {
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+@media (max-width: 30rem) {
+  .attendance-sessions li {
+    grid-template-columns: 1fr;
+  }
+}
+
 @theme inline {
   --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
