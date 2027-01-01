@@ -1,90 +1,62 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Navigate, Route, Routes } from "react-router";
 import { Button } from "@/components/ui/button";
-
-type ConnectionState =
-  "checking" | "connected" | "database-unavailable" | "failed";
-
-function isHealthyResponse(value: unknown): value is { status: "ok" } {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "status" in value &&
-    value.status === "ok"
-  );
-}
+import {
+  ChangePassword,
+  Dashboard,
+  HoursCard,
+  Login,
+} from "@/features/auth/screens";
+import { sessionQuery } from "@/features/auth/session";
 
 export default function App() {
-  const [connectionState, setConnectionState] =
-    useState<ConnectionState>("checking");
-  const [attempt, setAttempt] = useState(0);
+  const session = useQuery(sessionQuery);
 
-  useEffect(() => {
-    const controller = new AbortController();
+  if (session.isPending) {
+    return (
+      <HoursCard title="Hours">
+        <p role="status">Checking your session…</p>
+      </HoursCard>
+    );
+  }
+  if (session.isError) {
+    return (
+      <HoursCard title="Hours">
+        <p role="alert">{session.error.message}</p>
+        <Button
+          type="button"
+          disabled={session.isFetching}
+          onClick={() => void session.refetch()}
+        >
+          Retry connection
+        </Button>
+      </HoursCard>
+    );
+  }
 
-    async function checkApi() {
-      setConnectionState("checking");
-
-      try {
-        const response = await fetch("/api/health", {
-          signal: controller.signal,
-        });
-
-        if (!response.ok || !isHealthyResponse(await response.json())) {
-          throw new Error("API health check failed.");
-        }
-
-        const readiness = await fetch("/api/ready", {
-          signal: controller.signal,
-        });
-        const body: unknown = await readiness.json();
-        if (controller.signal.aborted) return;
-
-        setConnectionState(
-          readiness.ok &&
-            typeof body === "object" &&
-            body !== null &&
-            "status" in body &&
-            body.status === "ready"
-            ? "connected"
-            : "database-unavailable",
-        );
-      } catch {
-        if (!controller.signal.aborted) {
-          setConnectionState("failed");
-        }
-      }
-    }
-
-    void checkApi();
-    return () => controller.abort();
-  }, [attempt]);
+  const account = session.data;
+  if (!account) {
+    return (
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
+  if (account.mustChangePassword) {
+    return (
+      <Routes>
+        <Route path="/change-password" element={<ChangePassword />} />
+        <Route path="*" element={<Navigate to="/change-password" replace />} />
+      </Routes>
+    );
+  }
+  const home = account.role === "ADMIN" ? "/employees" : "/today";
 
   return (
-    <main className="page">
-      <section className="status-card" aria-labelledby="app-title">
-        <p className="eyebrow">LessTaxi · Mini HR</p>
-        <h1 id="app-title">Hours</h1>
-        <p className="description">Your workday, clearly accounted for.</p>
-        <p className="connection-status" role="status" aria-live="polite">
-          {connectionState === "checking" && "Checking API connection…"}
-          {connectionState === "connected" &&
-            "Connected to the API and MongoDB."}
-          {connectionState === "database-unavailable" &&
-            "The API is reachable. MongoDB is unavailable. Check the API logs and try again."}
-          {connectionState === "failed" &&
-            "Could not reach the API. Check that it is running and try again."}
-        </p>
-        {(connectionState === "failed" ||
-          connectionState === "database-unavailable") && (
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => setAttempt((value) => value + 1)}
-          >
-            Retry connection
-          </Button>
-        )}
-      </section>
-    </main>
+    <Routes>
+      <Route path={home} element={<Dashboard account={account} />} />
+      <Route path="*" element={<Navigate to={home} replace />} />
+    </Routes>
   );
 }

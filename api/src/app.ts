@@ -3,7 +3,12 @@ import express, {
   type RequestHandler,
 } from "express";
 import helmet from "helmet";
+import cookieParser from "cookie-parser";
 import { isDatabaseReady } from "./database.js";
+import { protectWrites } from "./modules/auth/middleware.js";
+import { createAuthRouter } from "./modules/auth/routes.js";
+import type { AuthConfig } from "./modules/auth/session.js";
+import { userStore, type UserStore } from "./modules/users/user.js";
 
 const notFound: RequestHandler = (_request, response) => {
   response.status(404).json({
@@ -41,10 +46,21 @@ const errorHandler: ErrorRequestHandler = (
   });
 };
 
-export function createApp(checkDatabaseReady: () => boolean = isDatabaseReady) {
+export function createApp(
+  checkDatabaseReady: () => boolean = isDatabaseReady,
+  auth?: { config: AuthConfig; store?: UserStore },
+) {
   const application = express();
 
   application.use(helmet());
+  if (auth) {
+    application.use("/api/auth", (_request, response, next) => {
+      response.set("Cache-Control", "no-store");
+      next();
+    });
+    application.use("/api", protectWrites(auth.config.origin));
+    application.use("/api", cookieParser());
+  }
   application.use(express.json({ limit: "16kb", strict: true }));
 
   application.get("/api/health", (_request, response) => {
@@ -60,6 +76,16 @@ export function createApp(checkDatabaseReady: () => boolean = isDatabaseReady) {
     response.status(503).json({ status: "not_ready" });
   });
 
+  if (auth) {
+    application.use(
+      "/api/auth",
+      createAuthRouter(
+        auth.config,
+        auth.store ?? userStore,
+        checkDatabaseReady,
+      ),
+    );
+  }
   application.use("/api", notFound);
   application.use(errorHandler);
 
