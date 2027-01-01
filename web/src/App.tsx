@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, Route, Routes } from "react-router";
 import { Button } from "@/components/ui/button";
-import {
-  ChangePassword,
-  Dashboard,
-  HoursCard,
-  Login,
-} from "@/features/auth/screens";
+import { ChangePassword, HoursCard, Login } from "@/features/auth/screens";
 import { sessionQuery } from "@/features/auth/session";
+import {
+  AttendanceLayout,
+  AttendanceHistory,
+  AttendanceToday,
+} from "@/features/attendance/screens";
 import { EmployeeLayout, EmployeeList } from "@/features/employees/directory";
 import {
   EmployeeCreate,
@@ -73,7 +73,10 @@ export default function App() {
 
   return (
     <Routes>
-      <Route path="/today" element={<Dashboard account={account} />} />
+      <Route element={<AttendanceLayout />}>
+        <Route path="/today" element={<AttendanceToday />} />
+        <Route path="/history" element={<AttendanceHistory />} />
+      </Route>
       <Route path="*" element={<Navigate to="/today" replace />} />
     </Routes>
   );
