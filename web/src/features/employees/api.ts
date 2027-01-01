@@ -1,6 +1,6 @@
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
-import { apiRequest, ApiError } from "@/features/auth/api";
-import { sessionQuery } from "@/features/auth/session";
+import { apiRequest } from "@/features/auth/api";
+import { refreshSessionOnAccessError } from "@/features/auth/session";
 
 export type Employee = {
   id: string;
@@ -27,20 +27,6 @@ export type CreatedEmployee = { employee: Employee; temporaryPassword: string };
 
 export const employeeQueries = ["employees"] as const;
 
-function reviewSession(
-  client: ReturnType<typeof useQueryClient>,
-  error: unknown,
-) {
-  if (
-    error instanceof ApiError &&
-    (error.status === 401 ||
-      error.code === "PASSWORD_CHANGE_REQUIRED" ||
-      error.code === "FORBIDDEN")
-  ) {
-    void client.invalidateQueries({ queryKey: sessionQuery.queryKey });
-  }
-}
-
 const privateQuery = {
   retry: false,
   networkMode: "always",
@@ -65,7 +51,7 @@ export function listEmployees(search: string, status: string, page: number) {
           signal,
         );
       } catch (error) {
-        reviewSession(client, error);
+        refreshSessionOnAccessError(client, error);
         throw error;
       }
     },
@@ -84,7 +70,7 @@ export function employeeProfile(id: string) {
           signal,
         );
       } catch (error) {
-        reviewSession(client, error);
+        refreshSessionOnAccessError(client, error);
         throw error;
       }
     },
@@ -95,6 +81,6 @@ export function useEmployeeWrites() {
   const client = useQueryClient();
   return {
     refresh: () => client.invalidateQueries({ queryKey: employeeQueries }),
-    handleError: (error: Error) => reviewSession(client, error),
+    handleError: (error: Error) => refreshSessionOnAccessError(client, error),
   };
 }

@@ -7,6 +7,20 @@ import { ApiError, authRequest, type Account } from "./api";
 
 const sessionKey = ["session"] as const;
 
+export function refreshSessionOnAccessError(
+  client: ReturnType<typeof useQueryClient>,
+  error: unknown,
+) {
+  if (
+    error instanceof ApiError &&
+    (error.status === 401 ||
+      error.code === "PASSWORD_CHANGE_REQUIRED" ||
+      error.code === "FORBIDDEN")
+  ) {
+    void client.invalidateQueries({ queryKey: sessionKey });
+  }
+}
+
 export const sessionQuery = queryOptions({
   queryKey: sessionKey,
   networkMode: "always",
