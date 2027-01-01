@@ -37,7 +37,7 @@ React, Vite and TypeScript with Tailwind CSS, shadcn/ui, TanStack Query, React H
 3. **Overnight time.** Split completed time at local midnight for display. Retain one underlying session. For month boundaries intersect the interval with the selected month first.
 4. **Precision.** Add milliseconds before formatting. Truncate to complete minutes for HH:MM labels. A duration can exceed 24 hours. Display short positive durations below a minute as “<1 min”. Zero remains “0m”.
 5. **Deactivation.** Prevent new logins and reject the next protected request, including requests with older cookies. Leave a still-open session as “Unclosed” with no invented end time. Preserve the history and exclude unclosed time. Reinstatement and manual corrections are outside this scope.
-6. **First login.** The temporary password stays restricted until a successful change. Show it only when the admin creates the record. Changing the password requires a new sign-in. A separate seeded demonstration employee represents someone who has already completed onboarding.
+6. **First login.** The temporary password stays restricted until a successful change. Show it only when the admin creates the record. Changing the password revokes older sessions and issues a replacement session. A separate seeded demonstration employee can represent someone who has already completed onboarding.
 7. **Logout.** Signing out revokes all sessions for that user in this small application. Use an explicit label or message. Signing out must not check the employee out of work.
 8. **Employee codes.** Admin enters a unique, immutable employee code. The API uses the stable user document ID for relationships. A change to an email or name does not affect the attendance records.
 

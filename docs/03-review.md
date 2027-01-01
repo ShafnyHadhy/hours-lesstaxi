@@ -41,7 +41,7 @@ Choose the route from the current server account, including on hard reload. Edit
 ## Review rehearsal
 
 1. Use independent browser profiles. Find a profile by name, edit the department and generate a temporary password for a new employee. Do not record the password.
-2. As the new employee, show mandatory replacement, sign in again, check in and check out twice. Explain the database constraint and the ownership filter.
+2. As the new employee, show mandatory replacement and continuation with a replacement session. Then check in and check out twice. Explain the database constraint and the ownership filter.
 3. Use the existing demo employee for a populated month. Walk through a 7 h 15 min day and a break. Change to an empty month. Explain the reporting policy.
 4. Deactivate the new employee. Verify access fails and historical sessions remain. Keep the shared demo employee active.
 5. Practise one small change, such as showing the number of completed sessions on each day. Explain how an unfinished session affects this count.

@@ -50,7 +50,7 @@ Paths below are relative to /api. The health endpoint starts in Sprint 01. The r
 | GET /health | Public | 200 with {"status":"ok"}. Liveness only. No environment or database details. |
 | POST /auth/login | Public | email, password. 200 with safe account data and session cookie. A flag indicates password replacement. |
 | GET /auth/me | Signed in, including restricted | 200 with id, fullName, email, role and mustChangePassword. |
-| POST /auth/change-password | Signed in, including restricted | currentPassword and newPassword. 204 after revocation and cookie clearing. |
+| POST /auth/change-password | Signed in, including restricted | currentPassword and newPassword. 200 with safe account data and a replacement session cookie. |
 | POST /auth/logout | Signed in, including restricted | Empty JSON object. 204 after revocation and cookie clearing. |
 | GET /employees | Admin | Optional search by name and status. 200 with safe summaries, including inactive records. |
 | POST /employees | Admin | employeeCode, fullName, email, phone, department and designation. 201 with safe profile and temporaryPassword once. |
@@ -92,7 +92,7 @@ Report fields: employee summary, month, timeZone, days, completedMs. No worked d
 4. Use a short-lived signed JWT in a host-only HttpOnly cookie with SameSite=Lax, Path=/api and Secure in production. Set a finite lifetime, for example one hour. Do not put tokens in localStorage. Verify the allowed algorithm, signature, issuer, audience, expiry, subject and version before trusting the session. Use a maintained library.
 5. Protect every browser write, including login, with an exact Origin check against the configured frontend origin and a required custom header. Require JSON and reject untrusted or missing Origin values. Keep cross-origin browser access disabled. Treat SameSite as an extra safeguard. Ensure proxy rules preserve the expected Origin.
 6. Load current account state on every protected request. Reject inactive accounts and mismatched versions. Check mandatory password change before role authorization. The authenticated identity is the only source of ownership on /me routes.
-7. On password replacement, verify current credentials and compare against the existing hash. Conditionally update the same active account at the expected version. Save a new hash, clear the flag and increment sessionVersion together. Clear the cookie and require sign-in again. Increment version on logout, which revokes all sessions for that user.
+7. On password replacement, verify current credentials and compare against the existing hash. Conditionally update the same active account at the expected version. Save a new hash, clear the flag and increment sessionVersion together. Issue a replacement cookie using the new version. Increment version on logout, which revokes all sessions for that user.
 8. Keep actual secret values in ignored environment files. Document names only: MONGODB_URI, JWT_SECRET, APP_ORIGIN, PORT, NODE_ENV and the variables used by the explicit seed command. Keep frontend bundles free of secrets.
 
 ## Monthly calculation

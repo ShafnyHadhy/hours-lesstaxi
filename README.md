@@ -1,8 +1,8 @@
 # Hours
 
-A Mini HR and attendance system foundation for LessTaxi. The current sprint
-provides a React connectivity screen, an Express API, MongoDB readiness checks,
-and the Tailwind CSS and shadcn/ui foundation.
+A Mini HR and attendance system for LessTaxi. The current sprint supports admin
+and employee sign-in, first-login password replacement, and role-specific
+dashboard placeholders.
 
 ## Prerequisites
 
@@ -18,8 +18,7 @@ Run all commands from the repository root:
 npm ci
 ```
 
-The committed `.env.example` is a safe local template, not the API environment
-file. Copy it into `api/.env`:
+On a fresh checkout, copy the environment template into `api/.env`:
 
 ```powershell
 Copy-Item .env.example api\.env
@@ -33,6 +32,17 @@ The API loads `api/.env` relative to its own location when it starts. The
 example uses `PORT=3001` and a local MongoDB URI. Edit `MONGODB_URI` in
 `api/.env` if you use Atlas. Environment files are ignored by Git; never put
 credentials in the web app or a `VITE_` variable.
+
+The API requires a random 32-byte hex value in `JWT_SECRET`. This command fills
+an empty `JWT_SECRET=` line in `api/.env` without displaying the value:
+
+```sh
+node -e "const fs=require('node:fs'), crypto=require('node:crypto'), file='api/.env'; const env=fs.readFileSync(file,'utf8'); fs.writeFileSync(file,env.replace(/^JWT_SECRET=[ \t]*(?=\r?$)/m,()=> 'JWT_SECRET='+crypto.randomBytes(32).toString('hex')));"
+```
+
+Use the exact browser origin in `APP_ORIGIN`. The default is
+`http://127.0.0.1:5173`. `JWT_TTL_SECONDS` accepts 60–3600 seconds and defaults
+to one hour. Production requires an HTTPS origin and sets Secure cookies.
 
 ## MongoDB Atlas
 
@@ -51,8 +61,24 @@ queries. On a network that permits public DNS, add
 This sets the Node resolver for the API process. You can also copy the
 standard `mongodb://` connection string from Atlas to skip SRV discovery.
 
-Do not commit or share `api/.env`. Without an available local database or
-Atlas URI, the API still serves its liveness endpoint, while readiness returns 503. A live database connection must be verified separately.
+Keep `api/.env` private. With valid environment configuration, the API serves
+liveness even when MongoDB is unavailable. Readiness returns 200 once MongoDB
+is connected and user indexes have initialized.
+
+## Create the first admin
+
+Set `ADMIN_SEED_EMAIL`, `ADMIN_SEED_FULL_NAME`, and `ADMIN_SEED_PASSWORD`
+in `api/.env`. Use a unique password of at least 15 characters and at most
+72 UTF-8 bytes. With `MONGODB_URI` pointing to the intended database, run:
+
+```sh
+npm run seed:admin --workspace @hours/api
+```
+
+The seed command creates an admin for the normalized email. Repeating it
+preserves the existing admin and password. It rejects an employee email.
+Remove the seed password from `api/.env` after a successful run. Employee
+accounts need an existing user record until the employee creation flow is built.
 
 ## Start the applications
 
@@ -79,26 +105,34 @@ npm run format:check
 
 Use `npm run format` to format API, web, and root project files.
 
-## Working in this sprint
-
-- The web screen checks API liveness and MongoDB readiness and offers a retry
-  when either check fails.
-- `GET /api/health` is a database-independent liveness check.
-- `GET /api/ready` returns 200 when Mongoose is connected and 503 otherwise.
-- Vitest and Supertest cover health, readiness, unknown routes, and malformed
-  JSON.
-- Tailwind CSS v4 and shadcn/ui are configured with green-and-white semantic
-  design tokens.
+Vitest and Supertest exercise the real auth routers, JWT and password
+handling with an in-memory user store. The tests never connect to Atlas.
+Use a disposable local MongoDB to verify indexes and conditional updates on
+the actual Mongoose model.
 
 ## Planned for later sprints
 
-Authentication, employee management, attendance, and reports are not
-implemented. Database models and business queries, deployment, and production
-Atlas connectivity verification are also pending.
+Employee management, attendance, reports, and deployment are planned for
+later sprints.
 
 ## Request and database flow
 
-The browser fetches the relative paths `/api/health` and `/api/ready`. Vite forwards them to
-Express at `http://127.0.0.1:3001` without removing `/api`. Express returns the
-health response independently of MongoDB. The separate `/api/ready` route
-checks Mongoose's connection state without exposing infrastructure details.
+The browser calls relative `/api` URLs. Vite forwards them to Express at
+`http://127.0.0.1:3001`. `GET /api/health` checks liveness and
+`GET /api/ready` checks database readiness. The browser restores its
+session through `GET /api/auth/me` before rendering a protected page.
+
+Login normalizes the email and verifies the password using bcrypt. Failed
+login attempts are limited per client IP in the API process. Express
+sets a host-only, HttpOnly, SameSite=Lax session cookie scoped to `/api`.
+The JWT uses HS256 and carries the user ID, expiry, and session version.
+The API reloads the active account and matches the version on each protected
+request. Role checks use the current account. Browser writes must send the
+exact trusted `Origin`, JSON, and `X-Hours-CSRF: 1`. The API uses only the
+same-origin architecture.
+
+Accounts with temporary passwords can identify themselves, replace their
+password, or sign out. Password replacement updates the hash, clears the
+restriction, and increments the session version in one database write before
+issuing a replacement cookie. Signing out clears the cookie and revokes
+sessions on **all** devices for that account.
