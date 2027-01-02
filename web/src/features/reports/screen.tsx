@@ -1,161 +1,91 @@
+import { SessionTable } from "@/features/attendance/session-table";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import {
+  MonthlySummary,
+  DailyBreakdown,
+  DayDetails,
+} from "@/features/attendance/monthly";
 import { Button } from "@/components/ui/button";
-import {
-  completedTime,
-  formatDate,
-  formatTime,
-} from "@/features/attendance/format";
+import { formatTime, monthLabel } from "@/features/attendance/format";
+import { Avatar } from "@/features/employees/identity";
 import { employeeProfile } from "@/features/employees/api";
+import { ApiError } from "@/features/auth/api";
+import { attendanceReport, type AttendanceReport } from "./api";
 import {
-  attendanceReport,
+  missingReportEmployee,
   reportingEmployeeId,
-  reportingMonth,
-  type AttendanceReport,
-} from "./api";
+  resolveReportingMonth,
+  currentReportingMonth,
+  withReportFilter,
+} from "./selection";
 import { ReportEmployeeSelector } from "./employee-selector";
 
-function AttendanceReportResult({ report }: { report: AttendanceReport }) {
-  const {
-    employee,
-    month,
-    timeZone,
-    completedMs,
-    days,
-    incompleteSessions,
-    summary,
-  } = report;
+function AttendanceReportResult({
+  report,
+  currentMonth,
+  viewCurrentMonth,
+}: {
+  report: AttendanceReport;
+  currentMonth: string;
+  viewCurrentMonth: () => void;
+}) {
+  const { timeZone, completedMs, days, incompleteSessions, summary } = report;
   return (
-    <section aria-labelledby="report-result">
-      <div className="directory-title">
-        <h2 id="report-result">{employee.fullName}</h2>
-        <span className="employee-status" data-active={employee.active}>
-          {employee.active ? "Active" : "Inactive"}
-        </span>
-      </div>
-      <p className="attendance-zone">
-        {employee.employeeCode} · {month} · {timeZone}
-      </p>
-      <dl className="employee-details report-summary">
-        <div>
-          <dt>Completed this month</dt>
-          <dd>{completedTime(completedMs)}</dd>
-        </div>
-        <div>
-          <dt>Days worked</dt>
-          <dd>{summary.daysWorked}</dd>
-        </div>
-        <div>
-          <dt>Completed sessions</dt>
-          <dd>{summary.completedSessions}</dd>
-        </div>
-        <div>
-          <dt>Incomplete sessions</dt>
-          <dd>{summary.incompleteSessions}</dd>
-        </div>
-      </dl>
+    <section aria-label="Attendance summary">
+      {(days.length > 0 || incompleteSessions.length > 0) && (
+        <MonthlySummary completedMs={completedMs} summary={summary} />
+      )}
 
       {incompleteSessions.length > 0 && (
-        <section
-          className="attendance-card"
-          aria-labelledby="report-incomplete"
-        >
-          <h3 id="report-incomplete">Incomplete sessions</h3>
-          <ul className="attendance-sessions">
-            {incompleteSessions.map((session) => (
-              <li key={session.sessionId}>
-                <span>
-                  Checked in{" "}
-                  <time dateTime={session.checkInAt}>
-                    {formatTime(session.checkInAt, timeZone, true)}
-                  </time>
-                  {session.startedBeforeMonth && " · Started before this month"}
-                </span>
-                <span>
-                  {session.status === "UNCLOSED" ? "Unclosed" : "Open"}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p>Incomplete sessions contribute zero to completed hours.</p>
+        <aside className="incomplete-notice" aria-label="Incomplete sessions">
+          {incompleteSessions.map((session) => (
+            <div key={session.sessionId}>
+              <strong>
+                {session.status === "UNCLOSED"
+                  ? "Unclosed session"
+                  : "Session in progress"}
+              </strong>
+              <p>
+                <time dateTime={session.checkInAt}>
+                  {formatTime(session.checkInAt, timeZone, true)}
+                </time>
+                {session.startedBeforeMonth && " · Started before this month"} ·
+                Excluded from completed time.
+              </p>
+            </div>
+          ))}
+        </aside>
+      )}
+
+      {days.length === 0 && incompleteSessions.length === 0 && (
+        <section className="empty-state report-empty" role="status">
+          <h2>No sessions in {monthLabel(report.month)}</h2>
+          <p>
+            {report.employee.fullName} has no attendance records for this month.
+          </p>
+          {report.month !== currentMonth && (
+            <Button type="button" variant="outline" onClick={viewCurrentMonth}>
+              View current month
+            </Button>
+          )}
         </section>
       )}
 
-      <section aria-labelledby="report-days">
-        <h3 id="report-days">Daily breakdown</h3>
-        {days.length === 0 && (
-          <p role="status">
-            {incompleteSessions.length
-              ? "No daily sessions in this month."
-              : "No attendance records for this month."}
-          </p>
-        )}
-        {days.map((day) => (
-          <details className="attendance-card report-day" key={day.date}>
-            <summary>
-              <time dateTime={day.date}>{formatDate(day.date)}</time>
-              {" · Completed "}
-              <strong className="attendance-digits">
-                {completedTime(day.completedMs)}
-              </strong>
-            </summary>
-            <ul
-              className="report-sessions"
-              aria-label={`Sessions on ${formatDate(day.date)}`}
-            >
-              {day.sessions.map((session) => (
-                <li key={session.sessionId}>
-                  <strong>
-                    {session.status === "CLOSED"
-                      ? "Completed"
-                      : session.status === "UNCLOSED"
-                        ? "Unclosed"
-                        : "Open"}
-                  </strong>
-                  <dl className="employee-details">
-                    <div>
-                      <dt>Original check-in</dt>
-                      <dd>
-                        <time dateTime={session.checkInAt}>
-                          {formatTime(session.checkInAt, timeZone, true)}
-                        </time>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Original checkout</dt>
-                      <dd>
-                        {session.checkOutAt ? (
-                          <time dateTime={session.checkOutAt}>
-                            {formatTime(session.checkOutAt, timeZone, true)}
-                          </time>
-                        ) : (
-                          "No checkout recorded"
-                        )}
-                      </dd>
-                    </div>
-                    {session.end && (
-                      <div>
-                        <dt>Allocated to this day</dt>
-                        <dd>
-                          <time dateTime={session.start}>
-                            {formatTime(session.start, timeZone)}
-                          </time>
-                          {" – "}
-                          <time dateTime={session.end}>
-                            {formatTime(session.end, timeZone)}
-                          </time>
-                          {" · "}
-                          {completedTime(session.completedMs)}
-                        </dd>
-                      </div>
-                    )}
-                  </dl>
-                </li>
-              ))}
-            </ul>
-          </details>
-        ))}
-      </section>
+      {days.length > 0 && (
+        <DailyBreakdown>
+          {days.map((day) => (
+            <DayDetails day={day} key={day.date}>
+              <SessionTable
+                sessions={day.sessions}
+                timeZone={timeZone}
+                date={day.date}
+              />
+            </DayDetails>
+          ))}
+        </DailyBreakdown>
+      )}
     </section>
   );
 }
@@ -163,77 +93,159 @@ function AttendanceReportResult({ report }: { report: AttendanceReport }) {
 export function ReportsPage() {
   const [filters, setFilters] = useSearchParams();
   const employeeId = filters.get("employeeId") ?? "";
-  const month = filters.get("month") ?? "";
-  const report = useQuery(attendanceReport(employeeId, month));
+  const currentMonth = currentReportingMonth();
+  const requestedMonth = filters.get("month");
+  const month = resolveReportingMonth(requestedMonth, currentMonth);
+  const validEmployee = reportingEmployeeId.test(employeeId);
+  const [changing, setChanging] = useState<string | null>(null);
+  const [focusSearch, setFocusSearch] = useState(false);
+
+  const changeButton = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  const showSelector = !employeeId || changing === employeeId;
+  const report = useQuery(
+    attendanceReport(showSelector ? "" : employeeId, month),
+  );
   const preview = useQuery({
     ...employeeProfile(employeeId),
-    enabled:
-      reportingEmployeeId.test(employeeId) && !reportingMonth.test(month),
+    enabled: !showSelector && validEmployee && !report.isSuccess,
   });
+  const employee = report.data?.employee ?? preview.data;
+  const error = report.error;
+  const missing = missingReportEmployee(
+    employeeId,
+    error instanceof ApiError ? error.status : undefined,
+  );
+
+  useEffect(() => {
+    if (requestedMonth === null) {
+      setFilters(
+        (current) => withReportFilter(current, "month", currentMonth),
+        {
+          replace: true,
+        },
+      );
+    }
+  }, [currentMonth, requestedMonth, setFilters]);
+
+  useEffect(() => {
+    if (!showSelector && restoreFocus.current) {
+      changeButton.current?.focus();
+      restoreFocus.current = false;
+    }
+  }, [employeeId, showSelector]);
+
   function setFilter(key: "employeeId" | "month", value: string) {
-    const next = new URLSearchParams(filters);
-    if (value) next.set(key, value);
-    else next.delete(key);
+    const next = withReportFilter(filters, key, value);
+    if (key === "month" && !value) next.set("month", "");
     setFilters(next);
   }
 
+  function closeSelector() {
+    restoreFocus.current = true;
+    setFocusSearch(false);
+    setChanging(null);
+  }
+
+  const monthControl = (
+    <label className="attendance-month">
+      Reporting month
+      <input
+        type="month"
+        min="1000-01"
+        max="9999-12"
+        value={month}
+        onChange={(event) => setFilter("month", event.target.value)}
+      />
+      {requestedMonth !== null && requestedMonth !== month && (
+        <span role="status">
+          Month missing or invalid. Using the current month.
+        </span>
+      )}
+    </label>
+  );
   return (
     <section aria-labelledby="reports-title">
       <h1 id="reports-title">Attendance reports</h1>
-      <ReportEmployeeSelector
-        employeeId={employeeId}
-        select={(id) => setFilter("employeeId", id)}
-      />
-      {preview.isEnabled && preview.isSuccess && (
-        <p>
-          Selected employee <strong>{preview.data.fullName}</strong> ·{" "}
-          {preview.data.active ? "Active" : "Inactive"}
-        </p>
-      )}
-      {preview.isEnabled && preview.isError && (
-        <p className="auth-error" role="alert">
-          {preview.error.message}
-        </p>
-      )}
-      <label className="attendance-month">
-        Reporting month
-        <input
-          type="month"
-          min="1000-01"
-          max="9999-12"
-          value={reportingMonth.test(month) ? month : ""}
-          onChange={(event) => setFilter("month", event.target.value)}
+      <p className="attendance-zone">Sri Lanka time</p>
+      {showSelector ? (
+        <ReportEmployeeSelector
+          monthControl={monthControl}
+          employeeId={employeeId}
+          focusSearch={focusSearch}
+          cancel={employeeId ? closeSelector : undefined}
+          select={(id) => {
+            closeSelector();
+            setFilter("employeeId", id);
+          }}
         />
-      </label>
-      {!report.isEnabled && (
-        <p role="status">
-          {preview.isSuccess
-            ? "Select a month to view attendance."
-            : "Select an employee and a valid month to view attendance."}
-        </p>
+      ) : (
+        <div className="report-filters">
+          <div className="report-selection">
+            {employee && <Avatar employee={employee} />}
+            <div className="employee-identity">
+              <strong>{employee?.fullName ?? "Selected employee"}</strong>
+              {employee && (
+                <small>
+                  {employee.employeeCode} ·{" "}
+                  {employee.active ? "Active" : "Inactive"}
+                </small>
+              )}
+            </div>
+            <Button
+              ref={changeButton}
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setFocusSearch(true);
+                setChanging(employeeId);
+              }}
+            >
+              Change employee
+            </Button>
+          </div>
+          {monthControl}
+        </div>
       )}
-      {report.isEnabled && report.isPending && (
+      {!showSelector && report.isEnabled && report.isPending && (
         <p role="status">Loading report…</p>
       )}
-      {report.isError && (
-        <>
-          <p role="alert" className="auth-error">
-            {report.error.message}
-          </p>
+      {!showSelector && (missing || error) && (
+        <div className="empty-state">
+          <h2 role="alert" className="auth-error">
+            {missing
+              ? "Employee not found."
+              : error instanceof ApiError && error.status >= 500
+                ? "We couldn’t load attendance. Your selection is saved."
+                : error?.message}
+          </h2>
           <Button
             type="button"
-            variant="secondary"
-            disabled={report.isFetching}
-            onClick={() => void report.refetch()}
+            variant="default"
+            disabled={!missing && (report.isFetching || preview.isFetching)}
+            onClick={() => {
+              if (missing) {
+                setFocusSearch(true);
+                setChanging(null);
+                setFilter("employeeId", "");
+              } else {
+                void report.refetch();
+              }
+            }}
           >
-            Retry report
+            {missing ? "Choose another employee" : "Retry"}
           </Button>
-        </>
+        </div>
       )}
-      {report.isSuccess && (
+      {!showSelector && report.isSuccess && report.isFetching && (
+        <p role="status">Refreshing attendance…</p>
+      )}
+      {!showSelector && report.isSuccess && (
         <AttendanceReportResult
           key={`${employeeId}/${month}`}
           report={report.data}
+          currentMonth={currentMonth}
+          viewCurrentMonth={() => setFilter("month", currentMonth)}
         />
       )}
     </section>

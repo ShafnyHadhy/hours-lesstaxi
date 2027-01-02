@@ -3,6 +3,7 @@ import type { DaySession } from "@/features/attendance/api";
 import { apiRequest } from "@/features/auth/api";
 import { refreshSessionOnAccessError } from "@/features/auth/session";
 import type { Employee } from "@/features/employees/api";
+import { reportingEmployeeId, reportingMonth } from "./selection";
 
 type Segment = Omit<DaySession, "status"> & {
   status: "OPEN" | "CLOSED" | "UNCLOSED";
@@ -33,9 +34,6 @@ export type AttendanceReport = {
     incompleteSessions: number;
   };
 };
-
-export const reportingMonth = /^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/;
-export const reportingEmployeeId = /^[a-f0-9]{24}$/i;
 
 export function attendanceReport(employeeId: string, month: string) {
   const valid =

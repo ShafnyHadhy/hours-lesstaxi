@@ -1181,6 +1181,26 @@ input::placeholder {
 .attendance-digits {
   font-variant-numeric: tabular-nums;
 }
+
+.report-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 228px;
+  gap: 26px;
+  align-items: end;
+  margin: 16px 0;
+}
+.report-filters .attendance-month {
+  margin: 0;
+  width: 100%;
+  font-size: 14px;
+}
+.attendance-month input {
+  font-size: 1rem;
+  font-weight: 400;
+}
+.picker-field {
+  align-items: end;
+}
 .report-employees,
 .report-summary,
 .report-day-list {
@@ -1188,6 +1208,35 @@ input::placeholder {
   background: var(--card);
   border: 1px solid var(--border);
   overflow: hidden;
+}
+.report-employees button,
+.report-selection {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.report-employees button {
+  padding: 16px 22px;
+}
+.report-employees button:focus-visible,
+.report-day summary:focus-visible {
+  outline-offset: -4px;
+}
+.report-employees button:hover,
+.report-employees button[aria-pressed="true"],
+.report-day summary:hover {
+  background: #f4f9f5;
+}
+.employee-identity {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.report-employees + .directory-pagination {
+  margin-top: 14px;
+  justify-content: end;
 }
 .report-summary {
   display: grid;
@@ -1372,6 +1421,9 @@ input::placeholder {
   .report-summary > div:nth-child(3) {
     border-left: 0;
   }
+  .report-filters {
+    gap: 14px;
+  }
 }
 @media (max-width: 670px) {
   .today-hero-content {
@@ -1447,6 +1499,12 @@ input::placeholder {
   }
   .employee-mobile-list {
     display: block;
+  }
+  .employee-mobile-list a,
+  .report-employees button {
+    gap: 9px;
+    padding: 15px 11px;
+    font-size: 14px;
   }
   .employee-mobile-identity span,
   .employee-identity small {
@@ -1531,6 +1589,24 @@ input::placeholder {
   .session-open {
     font-size: 12px;
   }
+  .report-filters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    margin-top: 20px;
+  }
+  .report-selection {
+    flex-wrap: wrap;
+    font-size: 14px;
+  }
+  .report-selection .employee-identity {
+    flex-basis: 110px;
+  }
+  .report-selection .avatar {
+    display: none;
+  }
+  .report-selection button {
+    font-size: 13px;
+  }
   .report-summary > div {
     padding-inline: 12px;
   }
@@ -1540,6 +1616,11 @@ input::placeholder {
   }
   .report-summary dd {
     font-size: 22px;
+  }
+  .report-day summary {
+    padding: 16px 12px;
+    gap: 8px;
+    font-size: 14px;
   }
 }
 @media (max-width: 355px) {
@@ -1561,6 +1642,10 @@ input::placeholder {
   .report-summary {
     grid-template-columns: 1fr;
   }
+  .employee-mobile-list a,
+  .report-employees button {
+    flex-wrap: wrap;
+  }
   .employee-mobile-identity,
   .employee-identity {
     flex-basis: 60%;
@@ -1568,49 +1653,4 @@ input::placeholder {
   .workspace-nav {
     flex-wrap: wrap;
   }
-}
-.report-employees,
-.report-sessions {
-  margin: 0.75rem 0;
-  padding: 0;
-  list-style: none;
-}
-
-.report-employees {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: 0.5rem;
-}
-
-.report-employees button {
-  display: grid;
-  width: 100%;
-  gap: 0.25rem;
-  padding: 0.5rem 0.75rem;
-  text-align: start;
-  overflow-wrap: anywhere;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-
-.report-employees button[aria-pressed="true"] {
-  background: var(--secondary);
-  border-color: var(--primary);
-}
-
-.report-employees button:focus-visible,
-.report-day summary:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-.report-summary dd {
-  font-size: 1.25rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.report-day summary {
-  cursor: pointer;
-  min-height: 44px;
-  padding-block: 0.625rem;
 }

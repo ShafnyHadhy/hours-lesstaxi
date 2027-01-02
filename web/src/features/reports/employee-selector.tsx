@@ -1,46 +1,55 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { NameSearch, useNameSearch } from "@/features/employees/search";
+import { Avatar, EmployeeStatus } from "@/features/employees/identity";
 import { listEmployees } from "@/features/employees/api";
 
 export function ReportEmployeeSelector({
+  monthControl,
   employeeId,
   select,
+  focusSearch,
+  cancel,
 }: {
+  monthControl: ReactNode;
   employeeId: string;
   select: (id: string) => void;
+  focusSearch: boolean;
+  cancel?: () => void;
 }) {
-  const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
   const [page, setPage] = useState(1);
   const directory = useQuery(listEmployees(term, "", page));
-
+  const input = useRef<HTMLInputElement>(null);
+  const search = useNameSearch(term, (name) => {
+    setTerm(name);
+    setPage(1);
+  });
+  useEffect(() => {
+    if (focusSearch) input.current?.focus();
+  }, [focusSearch]);
   return (
-    <section className="attendance-card" aria-labelledby="report-employees">
-      <h2 id="report-employees">Choose an employee</h2>
-      <form
-        className="directory-filters"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setTerm(search.trim());
-          setPage(1);
-        }}
-      >
-        <label>
-          Search employees by name
-          <input
-            type="search"
-            value={search}
-            maxLength={120}
-            onChange={(event) => setSearch(event.target.value)}
+    <>
+      <div className="report-filters">
+        <div className="picker-field">
+          <NameSearch
+            search={search}
+            label="Choose an employee"
+            inputRef={input}
           />
-        </label>
-        <Button type="submit" variant="secondary">
-          Search
-        </Button>
-      </form>
-      {directory.isPending && <p role="status">Loading employees…</p>}
-      {directory.isError && (
+          {cancel && (
+            <Button type="button" variant="ghost" onClick={cancel}>
+              Cancel
+            </Button>
+          )}
+        </div>
+        {monthControl}
+      </div>
+      {(search.pending || directory.isPending) && (
+        <p role="status">Loading employees…</p>
+      )}
+      {!search.pending && directory.isError && (
         <>
           <p role="alert" className="auth-error">
             {directory.error.message}
@@ -54,10 +63,26 @@ export function ReportEmployeeSelector({
           </Button>
         </>
       )}
-      {directory.isSuccess && (
+      {!search.pending && directory.isSuccess && (
         <>
+          {directory.isFetching && <p role="status">Refreshing employees…</p>}
           {directory.data.employees.length === 0 ? (
-            <p role="status">No employees found.</p>
+            <div className="empty-state" role="status">
+              <h3>No matching employees.</h3>
+              <p>Try a different name.</p>
+              {term && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    search.change("");
+                    input.current?.focus();
+                  }}
+                >
+                  Clear search
+                </Button>
+              )}
+            </div>
           ) : (
             <ul className="report-employees" aria-label="Employees">
               {directory.data.employees.map((employee) => (
@@ -67,11 +92,14 @@ export function ReportEmployeeSelector({
                     aria-pressed={employee.id === employeeId}
                     onClick={() => select(employee.id)}
                   >
-                    <strong>{employee.fullName}</strong>
-                    <span>
-                      {employee.employeeCode} ·{" "}
-                      {employee.active ? "Active" : "Inactive"}
+                    <Avatar employee={employee} />
+                    <span className="employee-identity">
+                      <strong>{employee.fullName}</strong>
+                      <small>
+                        {employee.employeeCode} · {employee.designation}
+                      </small>
                     </span>
+                    <EmployeeStatus active={employee.active} />
                   </button>
                 </li>
               ))}
@@ -107,6 +135,6 @@ export function ReportEmployeeSelector({
           )}
         </>
       )}
-    </section>
+    </>
   );
 }
