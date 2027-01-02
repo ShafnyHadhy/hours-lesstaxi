@@ -120,8 +120,31 @@ in milliseconds before display. Positive totals under a minute display as
 
 Deactivation preserves attendance history, including an open session with no
 checkout. The employee loses access and the unclosed time contributes zero
-to completed totals. Administrative review of unclosed sessions belongs to a
-later sprint.
+to completed totals.
+
+## View admin attendance reports
+
+Sign in as an admin and open **Attendance reports**. Search the paginated
+directory for an active or inactive employee and select a month. An employee
+profile’s **View attendance report** link preselects that employee. Expand a
+day to compare the original check-in and checkout with the time allocated to
+that day.
+
+`GET /api/reports/attendance?employeeId=<objectId>&month=<YYYY-MM>` requires
+an active admin session with password replacement completed. It returns the
+employee summary, selected month, business timezone, completed milliseconds,
+daily rows, incomplete sessions, and summary counts. Months span years 1000
+through 9999. The page displays one employee and one month at a time.
+
+Reports use Asia/Colombo calendar boundaries. Days worked count only dates
+with positive completed time. Completed sessions count distinct closed
+records represented in the month, once even when split across days.
+Incomplete sessions count distinct records that still have no checkout and
+started before the end of the selected month. Earlier check-ins appear in the
+incomplete list without adding a day row. Active employees’ incomplete
+sessions are **Open**, and inactive employees’ are **Unclosed**. Both
+contribute zero to completed time. Reports are read-only and reflect the
+current stored records, including any checkout recorded later.
 
 ## Checks
 
@@ -137,10 +160,12 @@ npm run format:check
 Use `npm run format` to format API, web, and root project files.
 
 The auth suite exercises the real auth router with an in-memory user store.
-The employee and attendance suites start disposable MongoDB processes on
-loopback and exercise the real models, indexes, and concurrent writes. Each
-suite uses its own connection URI independently of `api/.env`. The pure time
-tests also run all cases in `docs/attendance-cases.json`.
+The employee, attendance, and reporting suites start disposable MongoDB
+processes on loopback. Each suite uses its own connection URI independently of
+`api/.env`. The time and report tests use `docs/attendance-cases.json` to
+check the approved examples. To verify the report in a browser, use a
+disposable database, sign in as its seeded admin, and compare a fixture month
+with the daily and monthly totals in that file.
 
 On the first run, the integration suites download MongoDB 8.0.12 if needed. To
 use an existing compatible `mongod` binary instead, set
@@ -149,7 +174,7 @@ running `npm test`. Each integration suite starts and stops its own instance.
 
 ## Planned for later sprints
 
-Admin reports and deployment are planned for later sprints.
+Deployment is planned for a later sprint.
 
 ## Request and database flow
 
