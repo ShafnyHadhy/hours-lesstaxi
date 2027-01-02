@@ -21,7 +21,7 @@ export type DaySession = {
 
 type Day = { date: string; sessions: DaySession[]; completedMs: number };
 
-type Today = Day & {
+export type Today = Day & {
   timeZone: string;
   serverTime: string;
   activeSession: Session | null;

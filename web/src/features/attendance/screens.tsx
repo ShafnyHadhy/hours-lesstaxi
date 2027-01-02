@@ -1,46 +1,74 @@
+import { SessionTable } from "./session-table";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   historyQuery,
   todayQuery,
   useAttendanceAction,
+  type Today,
   type DaySession,
 } from "./api";
-import { completedTime, formatDate, formatTime } from "./format";
+import {
+  completedTime,
+  formatDate,
+  formatElapsed,
 
-function ElapsedTime({
-  checkInAt,
-  serverTime,
-  receivedAt,
-}: {
-  checkInAt: string;
-  serverTime: string;
-  receivedAt: number;
-}) {
-  const [now, setNow] = useState(() => performance.now());
+  formatTime,
+} from "./format";
+
+const businessDate = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Colombo",
+});
+function SessionTimer({ data }: { data: Today & { receivedAt: number } }) {
+  const [tick, setTick] = useState(() => performance.now());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(performance.now()), 1000);
+    const timer = window.setInterval(() => setTick(performance.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
-
-  const milliseconds =
-    Date.parse(serverTime) -
-    Date.parse(checkInAt) +
-    Math.max(0, now - receivedAt);
-  const seconds = Math.floor(Math.max(0, milliseconds) / 1000);
-  const elapsed = [
-    Math.floor(seconds / 3600),
-    Math.floor(seconds / 60) % 60,
-    seconds % 60,
-  ]
-    .map((unit) => String(unit).padStart(2, "0"))
-    .join(":");
-
+  const now = Date.parse(data.serverTime) + Math.max(0, tick - data.receivedAt);
+  const active = data.activeSession;
+  const value = active
+    ? formatElapsed(now - Date.parse(active.checkInAt))
+    : completedTime(data.completedMs);
   return (
-    <p>
-      Live elapsed time <strong className="attendance-digits">{elapsed}</strong>
-    </p>
+    <>
+      <p
+        className="today-elapsed"
+        data-long={value.length > 8}
+        role="timer"
+        aria-label={active ? "Elapsed session time" : "Completed today"}
+        aria-live="off"
+      >
+        {active
+          ? Array.from(value, (digit, index) => (
+              <span
+                key={index}
+                className={digit === ":" ? undefined : "timer-digit"}
+              >
+                {digit}
+              </span>
+            ))
+          : value}
+      </p>
+      <p className="today-start">
+        {active ? (
+          <>
+            Current session since{" "}
+            <time dateTime={active.checkInAt}>
+              {formatTime(
+                active.checkInAt,
+                data.timeZone,
+                businessDate.format(new Date(active.checkInAt)) !== data.date,
+              )}
+            </time>
+          </>
+        ) : (
+          "Completed today"
+        )}
+      </p>
+    </>
   );
 }
 
@@ -109,7 +137,16 @@ export function AttendanceToday() {
   const activeSession = data?.activeSession;
   return (
     <section aria-labelledby="today-title">
-      <h1 id="today-title">Today</h1>
+      {today.isSuccess && data ? (
+        <header className="today-heading">
+          <h1 id="today-title">Today</h1>
+          <p className="attendance-zone">
+            {formatDate(data.date)} · Sri Lanka time
+          </p>
+        </header>
+      ) : (
+        <h1 id="today-title">Today</h1>
+      )}
       {today.isPending && <p role="status">Loading attendance…</p>}
       {today.isError && (
         <AttendanceError
@@ -120,41 +157,26 @@ export function AttendanceToday() {
       )}
       {today.isSuccess && data && (
         <>
-          <p className="attendance-zone">
-            {formatDate(data.date)} · {data.timeZone}
-          </p>
-          <section
-            className="attendance-card"
-            aria-labelledby="attendance-status"
-          >
-            <div className="attendance-status">
-              <div>
-                <h2 id="attendance-status">
-                  {activeSession ? "Checked in" : "Checked out"}
-                </h2>
-                {activeSession && (
-                  <>
-                    <p>
-                      Checked in at{" "}
-                      <time dateTime={activeSession.checkInAt}>
-                        {formatTime(
-                          activeSession.checkInAt,
-                          data.timeZone,
-                          true,
-                        )}
-                      </time>
-                    </p>
-                    <ElapsedTime
-                      checkInAt={activeSession.checkInAt}
-                      serverTime={data.serverTime}
-                      receivedAt={data.receivedAt}
-                    />
-                  </>
-                )}
-              </div>
+          <section className="today-hero" aria-labelledby="attendance-status">
+            <div className="today-hero-content">
+              <h2
+                id="attendance-status"
+                className="today-live"
+                data-active={Boolean(activeSession)}
+              >
+                {activeSession
+                  ? "Checked in"
+                  : data.sessions.length
+                    ? "Checked out"
+                    : "Ready to check in"}
+              </h2>
+              <SessionTimer data={data} />
               <Button
+                className="today-action"
                 type="button"
-                disabled={action.isPending || today.isFetching}
+                disabled={
+                  action.isPending || today.isFetching || today.isPending
+                }
                 onClick={() =>
                   action.mutate(
                     activeSession
@@ -166,6 +188,11 @@ export function AttendanceToday() {
                   )
                 }
               >
+                {activeSession ? (
+                  <Square aria-hidden="true" />
+                ) : (
+                  <Play aria-hidden="true" />
+                )}
                 {action.isPending
                   ? "Updating…"
                   : activeSession
@@ -174,30 +201,41 @@ export function AttendanceToday() {
               </Button>
             </div>
             {action.error && (
-              <p role="alert" className="auth-error">
+              <p role="alert" className="today-error">
                 {action.error.message}
               </p>
             )}
             {action.isSuccess && (
-              <p role="status">
+              <p role="status" className="sr-only">
                 {action.variables.type === "check-in"
                   ? "Check-in recorded."
                   : "Checkout recorded."}
               </p>
             )}
-            <p className="attendance-total">
-              Completed today{" "}
-              <strong className="attendance-digits">
-                {completedTime(data.completedMs)}
-              </strong>
-            </p>
           </section>
-          <section className="attendance-card" aria-labelledby="today-sessions">
-            <h2 id="today-sessions">Today’s sessions</h2>
+          <section className="today-sessions" aria-labelledby="today-sessions">
+            <div className="today-sessions-heading">
+              <h2 id="today-sessions">Today’s sessions</h2>
+              <p className="attendance-total">
+                Completed <strong>{completedTime(data.completedMs)}</strong>
+              </p>
+            </div>
             {data.sessions.length ? (
-              <SessionList sessions={data.sessions} timeZone={data.timeZone} />
+              <SessionTable
+                sessions={[...data.sessions]
+                  .sort((a, b) => b.start.localeCompare(a.start))
+                  .map((session) =>
+                    session.status === "OPEN" && activeSession
+                      ? { ...session, start: activeSession.checkInAt }
+                      : session,
+                  )}
+                timeZone={data.timeZone}
+                date={data.date}
+              />
             ) : (
-              <p>No sessions today.</p>
+              <p className="empty-message empty-message-today">
+                No sessions yet today. Check in to start your first session.
+              </p>
             )}
           </section>
         </>
