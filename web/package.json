@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --project tsconfig.app.json && vite build",
-    "typecheck": "tsc --project tsconfig.app.json && tsc --project tsconfig.node.json"
+    "typecheck": "tsc --project tsconfig.app.json && tsc --project tsconfig.node.json",
+    "test": "node --test src/components/workspace.test.mjs src/features/employees/directory-filters.test.mjs src/features/reports/selection.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
