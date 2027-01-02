@@ -482,6 +482,36 @@ input::placeholder {
   margin-inline: auto;
   padding-block: 2.625rem 4rem;
 }
+.name-search {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 14px;
+  gap: 7px;
+}
+.search-box {
+  display: block;
+  position: relative;
+}
+.search-box svg {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  left: 14px;
+  width: 18px;
+  height: 18px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.search-box input {
+  padding-left: 41px;
+  font-size: 1rem;
+  font-weight: 400;
+}
+.directory-filters select {
+  width: auto;
+}
 @theme inline {
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
