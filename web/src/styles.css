@@ -971,6 +971,81 @@ input::placeholder {
   min-height: 44px;
 }
 
+.attendance-zone {
+  margin-top: 0.4rem;
+  color: var(--muted-foreground);
+  font-size: 0.9rem;
+}
+
+.session-list {
+  overflow: hidden;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  padding: 0;
+  background: var(--card);
+  list-style: none;
+}
+
+.session-list table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.session-list :is(th, td) {
+  padding: 12px 20px;
+  overflow-wrap: anywhere;
+}
+.session-list th {
+  font-size: 13px;
+  color: var(--muted-foreground);
+  background: #f0f4f1;
+}
+.session-list td {
+  border-top: 1px solid var(--border);
+}
+.session-list :is(th, td):last-child {
+  text-align: right;
+}
+.session-list small {
+  display: block;
+  margin-top: 4px;
+}
+.empty-message-today {
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  background: var(--card);
+}
+
+.session-open::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #15976a;
+  margin-right: 6px;
+}
+.session-open {
+  font-size: 14px;
+  color: #096344;
+  font-weight: 650;
+}
+
+.empty-message {
+  border-top: 1px solid var(--border);
+  padding: 1rem 1.25rem;
+  color: var(--muted-foreground);
+}
+
+.report-day .session-list {
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
 .employee-dialog .employee-details {
   grid-template-columns: 1fr;
 }
@@ -1076,6 +1151,16 @@ input::placeholder {
   }
 }
 @media (max-width: 670px) {
+  .session-list :is(th, td) {
+    padding: 10px 7px;
+    font-size: 13px;
+  }
+  .session-list small {
+    font-size: 12px;
+  }
+  .session-list td:last-child {
+    width: 32%;
+  }
 
   .workspace-header {
     padding-inline: 16px;
@@ -1180,6 +1265,10 @@ input::placeholder {
   .employee-dialog {
     padding: 18px;
   }
+
+  .session-open {
+    font-size: 12px;
+  }
 }
 @media (max-width: 355px) {
   .directory-filters select {
@@ -1190,6 +1279,10 @@ input::placeholder {
   }
   .workspace-nav {
     gap: 14px;
+  }
+
+  .session-open:before {
+    display: none;
   }
 }
 @media (max-width: 319px) {
