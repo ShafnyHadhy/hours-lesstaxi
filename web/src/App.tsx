@@ -8,7 +8,8 @@ import {
   AttendanceHistory,
   AttendanceToday,
 } from "@/features/attendance/screens";
-import { EmployeeLayout, EmployeeList } from "@/features/employees/directory";
+import { AdminLayout, EmployeeList } from "@/features/employees/directory";
+import { ReportsPage } from "@/features/reports/screen";
 import {
   EmployeeCreate,
   EmployeeEdit,
@@ -60,11 +61,14 @@ export default function App() {
   if (account.role === "ADMIN") {
     return (
       <Routes>
-        <Route path="/employees" element={<EmployeeLayout />}>
-          <Route index element={<EmployeeList />} />
-          <Route path="new" element={<EmployeeCreate />} />
-          <Route path=":id" element={<EmployeeProfile />} />
-          <Route path=":id/edit" element={<EmployeeEdit />} />
+        <Route element={<AdminLayout />}>
+          <Route path="/employees">
+            <Route index element={<EmployeeList />} />
+            <Route path="new" element={<EmployeeCreate />} />
+            <Route path=":id" element={<EmployeeProfile />} />
+            <Route path=":id/edit" element={<EmployeeEdit />} />
+          </Route>
+          <Route path="/reports" element={<ReportsPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/employees" replace />} />
       </Routes>
