@@ -10,7 +10,7 @@ import {
 } from "@/features/attendance/screens";
 import { EmployeeList } from "@/features/employees/directory";
 import { ReportsPage } from "@/features/reports/screen";
-import { EmployeeCreate, EmployeeEdit, EmployeeProfile } from "@/features/employees/profile";
+import { EmployeeCreate, EmployeeProfile } from "@/features/employees/profile";
 
 export default function App() {
   const session = useQuery(sessionQuery);
@@ -64,7 +64,7 @@ export default function App() {
             <Route path=":id" element={<EmployeeProfile />} />
             <Route
               path=":id/edit"
-              element={<EmployeeEdit />}
+              element={<EmployeeProfile key="edit" edit />}
             />
           </Route>
           <Route path="/reports" element={<ReportsPage />} />

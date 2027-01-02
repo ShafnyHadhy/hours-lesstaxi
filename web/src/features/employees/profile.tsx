@@ -1,11 +1,24 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import {
+  Navigate,
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useBlocker,
+  useOutletContext,
+} from "react-router";
 import { z } from "zod";
+import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { apiRequest } from "@/features/auth/api";
+import { sessionQuery } from "@/features/auth/session";
+import { Avatar, EmployeeStatus } from "./identity";
+import { directoryLocation, savedDirectory } from "./directory-filters";
 import {
   employeeProfile,
   useEmployeeWrites,
@@ -34,9 +47,16 @@ const createSchema = z.object({
 const editSchema = z.object({ employeeCode: z.string(), ...details });
 type Fields = z.infer<typeof createSchema>;
 
+function useDirectoryReturn() {
+  const { data: account } = useQuery(sessionQuery);
+  const { state } = useLocation();
+  const owner = account?.id ?? "";
+  return directoryLocation(savedDirectory(state, owner), owner);
+}
+
 const fieldLabels = {
-  employeeCode: "Employee code",
   fullName: "Full name",
+  employeeCode: "Employee code",
   email: "Work email",
   phone: "Phone",
   department: "Department",
@@ -48,10 +68,16 @@ function EmployeeForm({
   submitError,
   pending,
   onSave,
+  cancel,
+  onDirtyChange,
+  saved = false,
 }: {
   employee?: Employee;
   submitError?: string;
   pending: boolean;
+  cancel: ReturnType<typeof directoryLocation>;
+  saved?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
   onSave: (
     fields: Fields,
     dirtyFields: Partial<Record<keyof Fields, boolean>>,
@@ -73,86 +99,129 @@ function EmployeeForm({
     },
     resolver: zodResolver(employee ? editSchema : createSchema),
   });
+  const setEditing = useOutletContext<(dirty: boolean) => void>();
+  const unsaved = isDirty && !saved;
+  const blocker = useBlocker(unsaved);
 
-  return (
-    <form
-      className="employee-form"
-      noValidate
-      onSubmit={handleSubmit((fields) => onSave(fields, dirtyFields))}
-    >
-      {(Object.keys(fieldLabels) as (keyof Fields)[]).map((name) => {
-        const id = `${prefix}-${name}`;
-        return (
-          <div className="auth-field" key={name}>
-            <label htmlFor={id}>{fieldLabels[name]}</label>
-            <input
-              {...register(name)}
-              id={id}
-              type={
-                name === "email" ? "email" : name === "phone" ? "tel" : "text"
-              }
-              readOnly={Boolean(employee) && name === "employeeCode"}
-              aria-invalid={Boolean(errors[name])}
-              aria-describedby={errors[name] ? `${id}-error` : undefined}
-            />
-            {errors[name] && (
-              <p id={`${id}-error`} className="auth-error">
-                {errors[name].message}
-              </p>
-            )}
-          </div>
-        );
-      })}
-      {submitError && (
-        <p className="auth-error" role="alert">
-          {submitError}
-        </p>
-      )}
-      <div className="employee-actions">
-        <Button
-          type="submit"
-          disabled={pending || (Boolean(employee) && !isDirty)}
-        >
-          {pending ? "Saving…" : employee ? "Save changes" : "Create employee"}
-        </Button>
-        <Link to={employee ? `/employees/${employee.id}` : "/employees"}>
-          Cancel
-        </Link>
-      </div>
-    </form>
-  );
-}
-
-function EmployeeDialog({
-  title,
-  children,
-  onDismiss,
-  busy = false,
-}: {
-  title: string;
-  children: (close: () => void) => ReactNode;
-  onDismiss: () => void;
-  busy?: boolean;
-}) {
-  const label = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
-  }, []);
+    if (!unsaved) return;
+    function leave(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", leave);
+    return () => window.removeEventListener("beforeunload", leave);
+  }, [unsaved]);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    setEditing(unsaved);
+    onDirtyChange?.(unsaved);
+    return () => {
+      setEditing(false);
+      onDirtyChange?.(false);
+    };
+  }, [unsaved, setEditing, onDirtyChange]);
+
+  function cancelEdit() {
+    void navigate(employee ? `/employees/${employee.id}` : cancel.to, {
+      state: cancel.state,
+    });
+  }
 
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby={label}
-      className="employee-dialog"
-      onClose={onDismiss}
-      onCancel={(event) => {
-        if (busy) event.preventDefault();
-      }}
-    >
-      <h2 id={label}>{title}</h2>
-      {children(() => dialog.current?.close())}
-    </dialog>
+    <>
+      <form
+        className="employee-form"
+        noValidate
+        onSubmit={handleSubmit((fields) => onSave(fields, dirtyFields))}
+      >
+        {employee && <h2>Edit details</h2>}
+        {(Object.keys(fieldLabels) as (keyof Fields)[]).map((name) => {
+          const id = `${prefix}-${name}`;
+          return (
+            <div className="auth-field" key={name}>
+              <label htmlFor={id}>{fieldLabels[name]}</label>
+              <input
+                {...register(name)}
+                id={id}
+                type={
+                  name === "email" ? "email" : name === "phone" ? "tel" : "text"
+                }
+                disabled={pending}
+                readOnly={Boolean(employee) && name === "employeeCode"}
+                autoComplete={
+                  name === "fullName"
+                    ? "name"
+                    : name === "email"
+                      ? "email"
+                      : name === "phone"
+                        ? "tel"
+                        : undefined
+                }
+                aria-invalid={Boolean(errors[name])}
+                aria-describedby={errors[name] ? `${id}-error` : undefined}
+              />
+              {errors[name] && (
+                <p id={`${id}-error`} className="auth-error">
+                  {errors[name].message}
+                </p>
+              )}
+            </div>
+          );
+        })}
+        {submitError && (
+          <p className="auth-error" role="alert">
+            {submitError}
+          </p>
+        )}
+        <div className="employee-actions">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={cancelEdit}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={pending || (Boolean(employee) && !isDirty)}
+          >
+            {pending
+              ? "Saving…"
+              : employee
+                ? "Save changes"
+                : "Create employee"}
+          </Button>
+        </div>
+      </form>
+      {blocker.state === "blocked" && (
+        <ConfirmationDialog
+          title="Discard unsaved changes?"
+          busy={pending}
+          onDismiss={() => blocker.reset()}
+        >
+          {(close) => (
+            <>
+              <p>Your changes have not been saved.</p>
+              <div className="employee-actions">
+                <Button type="button" variant="outline" onClick={close}>
+                  Keep editing
+                </Button>
+                <Button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => blocker.proceed()}
+                >
+                  Discard changes
+                </Button>
+              </div>
+            </>
+          )}
+        </ConfirmationDialog>
+      )}
+    </>
   );
 }
 
@@ -163,20 +232,18 @@ function CredentialsDialog({
   credentials: CreatedEmployee;
   onDismiss: () => void;
 }) {
-  const [copyStatus, setCopyStatus] = useState("");
+  const [copyStatus, setCopyStatus] = useState<"" | "copied" | "failed">("");
   async function copy() {
     try {
       await navigator.clipboard.writeText(credentials.temporaryPassword);
-      setCopyStatus("Temporary password copied.");
+      setCopyStatus("copied");
     } catch {
-      setCopyStatus(
-        "Clipboard unavailable. Select and copy the password manually.",
-      );
+      setCopyStatus("failed");
     }
   }
 
   return (
-    <EmployeeDialog title="Employee created" onDismiss={onDismiss}>
+    <ConfirmationDialog title="Employee created" onDismiss={onDismiss}>
       {(close) => (
         <>
           <p>
@@ -201,21 +268,31 @@ function CredentialsDialog({
               variant="secondary"
               onClick={() => void copy()}
             >
-              Copy password
+              {copyStatus === "copied" ? (
+                <Check aria-hidden="true" />
+              ) : (
+                <Copy aria-hidden="true" />
+              )}
+              {copyStatus === "copied" ? "Copied" : "Copy temporary password"}
             </Button>
             <Button type="button" onClick={close}>
               Done
             </Button>
           </div>
-          <p role="status">{copyStatus}</p>
+          <p role="status">
+            {copyStatus === "copied" && "Temporary password copied."}
+            {copyStatus === "failed" &&
+              "Clipboard unavailable. Select and copy the password manually."}
+          </p>
         </>
       )}
-    </EmployeeDialog>
+    </ConfirmationDialog>
   );
 }
 
 export function EmployeeCreate() {
   const navigate = useNavigate();
+  const directory = useDirectoryReturn();
   const { refresh, handleError } = useEmployeeWrites();
   const [credentials, setCredentials] = useState<CreatedEmployee | null>(null);
   const create = useMutation({
@@ -236,10 +313,14 @@ export function EmployeeCreate() {
 
   return (
     <section>
-      <Link to="/employees">All employees</Link>
+      <Link className="directory-back" {...directory}>
+        ← All employees
+      </Link>
       <h1>Add employee</h1>
       <EmployeeForm
+        cancel={directory}
         pending={create.isPending}
+        saved={Boolean(credentials)}
         submitError={create.error?.message}
         onSave={(fields) => {
           if (!create.isPending && !credentials) create.mutate(fields);
@@ -251,7 +332,7 @@ export function EmployeeCreate() {
           onDismiss={() => {
             const id = credentials.employee.id;
             setCredentials(null);
-            void navigate(`/employees/${id}`);
+            void navigate(`/employees/${id}`, { state: directory.state });
           }}
         />
       )}
@@ -265,9 +346,12 @@ function useProfile() {
 }
 
 function ProfileStatus({ error, retry }: { error?: Error; retry: () => void }) {
+  const directory = useDirectoryReturn();
   return (
     <section>
-      <Link to="/employees">All employees</Link>
+      <Link className="directory-back" {...directory}>
+        ← All employees
+      </Link>
       {error ? (
         <>
           <p role="alert" className="auth-error">
@@ -284,10 +368,34 @@ function ProfileStatus({ error, retry }: { error?: Error; retry: () => void }) {
   );
 }
 
-export function EmployeeProfile() {
+export function EmployeeProfile({ edit = false }: { edit?: boolean }) {
   const profile = useProfile();
+  const directory = useDirectoryReturn();
   const { state } = useLocation();
   const { refresh, handleError } = useEmployeeWrites();
+
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  const update = useMutation({
+    networkMode: "always",
+    mutationFn: ({
+      id,
+      fields,
+    }: {
+      id: string;
+      fields: Record<string, string>;
+    }) =>
+      apiRequest<Employee>(`employees/${id}`, {
+        method: "PATCH",
+        body: fields,
+      }),
+    onSuccess: async (employee) => {
+      await refresh();
+      setSaved(employee.id);
+    },
+    onError: handleError,
+  });
+
   const [confirm, setConfirm] = useState(false);
   const [deactivated, setDeactivated] = useState(false);
   const deactivate = useMutation({
@@ -313,52 +421,115 @@ export function EmployeeProfile() {
       />
     );
   const employee = profile.data;
+  const editing = edit && employee.active;
+  if (saved)
+    return (
+      <Navigate
+        replace
+        to={`/employees/${saved}`}
+        state={{ ...directory.state, updated: saved }}
+      />
+    );
 
   return (
     <section>
-      <Link to="/employees">All employees</Link>
-      <div className="directory-title">
-        <h1>{employee.fullName}</h1>
-        <span className="employee-status" data-active={employee.active}>
-          {employee.active ? "Active" : "Inactive"}
-        </span>
-      </div>
-      {deactivated && <p role="status">Employee deactivated.</p>}
-      {state?.updated === employee.id && !deactivated && (
-        <p role="status">Employee details updated.</p>
-      )}
-      <dl className="employee-details">
-        {(Object.keys(fieldLabels) as (keyof Fields)[]).map((name) => (
-          <div key={name}>
-            <dt>{fieldLabels[name]}</dt>
-            <dd>{employee[name]}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="employee-actions">
-        <Link to={`/reports?employeeId=${employee.id}`}>
-          View attendance report
+      {editing ? (
+        <Link
+          className="directory-back"
+          to={`/employees/${employee.id}`}
+          state={directory.state}
+        >
+          ← Back to profile
         </Link>
-        {employee.active && (
-          <>
-            <Link className="directory-action" to="edit">
-              Edit employee
-            </Link>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                deactivate.reset();
-                setConfirm(true);
-              }}
+      ) : (
+        <Link className="directory-back" {...directory}>
+          ← All employees
+        </Link>
+      )}
+      <section className="employee-profile-card">
+        <div className="employee-profile-head">
+          <Avatar employee={employee} large />
+          <div className="employee-profile-identity">
+            <h1 title={employee.fullName}>{employee.fullName}</h1>
+            <div className="employee-profile-meta">
+              <EmployeeStatus active={employee.active} />
+              <span className="employee-code">{employee.employeeCode}</span>
+            </div>
+          </div>
+          <div className="employee-profile-actions">
+            <Link
+              className="text-action"
+              to={`/reports?employeeId=${employee.id}`}
             >
-              Deactivate employee
-            </Button>
-          </>
+              View report
+            </Link>
+            {employee.active && (
+              <Button
+                type="button"
+                variant="outline"
+                className="button-danger-outline"
+                disabled={hasUnsavedChanges || update.isPending}
+                onClick={() => {
+                  deactivate.reset();
+                  setConfirm(true);
+                }}
+              >
+                Deactivate
+              </Button>
+            )}
+          </div>
+        </div>
+        {hasUnsavedChanges && (
+          <p className="profile-feedback">
+            Save or cancel your edits before deactivating.
+          </p>
         )}
-      </div>
+        {deactivated && <p role="status">Employee deactivated.</p>}
+        {state?.updated === employee.id && !deactivated && (
+          <p role="status">Employee details updated.</p>
+        )}
+        {editing ? (
+          <EmployeeForm
+            cancel={directory}
+            key={employee.id}
+            employee={employee}
+            submitError={update.error?.message}
+            pending={update.isPending}
+            onDirtyChange={setHasUnsavedChanges}
+            onSave={({ employeeCode: _employeeCode, ...fields }, dirty) => {
+              const changes = Object.fromEntries(
+                Object.entries(fields).filter(
+                  ([key]) => dirty[key as keyof Fields],
+                ),
+              );
+              if (!update.isPending && Object.keys(changes).length) {
+                update.mutate({ id: employee.id, fields: changes });
+              }
+            }}
+          />
+        ) : (
+          <div className="employee-details-panel">
+            <div className="employee-details-heading">
+              <h2>Employee details</h2>
+              {employee.active && (
+                <Link to="edit" state={directory.state} className="text-action">
+                  Edit details
+                </Link>
+              )}
+            </div>
+            <dl className="employee-details">
+              {(Object.keys(fieldLabels) as (keyof Fields)[]).map((name) => (
+                <div key={name}>
+                  <dt>{fieldLabels[name]}</dt>
+                  <dd>{employee[name]}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+      </section>
       {confirm && (
-        <EmployeeDialog
+        <ConfirmationDialog
           title="Deactivate employee?"
           busy={deactivate.isPending}
           onDismiss={() => setConfirm(false)}
@@ -396,74 +567,8 @@ export function EmployeeProfile() {
               </div>
             </>
           )}
-        </EmployeeDialog>
+        </ConfirmationDialog>
       )}
-    </section>
-  );
-}
-
-export function EmployeeEdit() {
-  const profile = useProfile();
-  const navigate = useNavigate();
-  const { refresh, handleError } = useEmployeeWrites();
-  const update = useMutation({
-    networkMode: "always",
-    mutationFn: ({
-      id,
-      fields,
-    }: {
-      id: string;
-      fields: Record<string, string>;
-    }) =>
-      apiRequest<Employee>(`employees/${id}`, {
-        method: "PATCH",
-        body: fields,
-      }),
-    onSuccess: async (employee) => {
-      await refresh();
-      void navigate(`/employees/${employee.id}`, {
-        state: { updated: employee.id },
-      });
-    },
-    onError: handleError,
-  });
-
-  if (!profile.isSuccess)
-    return (
-      <ProfileStatus
-        error={profile.error ?? undefined}
-        retry={() => void profile.refetch()}
-      />
-    );
-  const employee = profile.data;
-  if (!employee.active)
-    return (
-      <section>
-        <Link to={`/employees/${employee.id}`}>Back to profile</Link>
-        <p role="status">Inactive employee profiles are read-only.</p>
-      </section>
-    );
-
-  return (
-    <section>
-      <Link to={`/employees/${employee.id}`}>Back to profile</Link>
-      <h1>Edit employee</h1>
-      <EmployeeForm
-        key={employee.id}
-        employee={employee}
-        submitError={update.error?.message}
-        pending={update.isPending}
-        onSave={({ employeeCode: _employeeCode, ...fields }, dirty) => {
-          const changes = Object.fromEntries(
-            Object.entries(fields).filter(
-              ([key]) => dirty[key as keyof Fields],
-            ),
-          );
-          if (!update.isPending && Object.keys(changes).length) {
-            update.mutate({ id: employee.id, fields: changes });
-          }
-        }}
-      />
     </section>
   );
 }
