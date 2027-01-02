@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import { currentUser, sendError } from "../auth/middleware.js";
+import { publicSession, readWorkSessions } from "./read-sessions.js";
 import {
   dayRange,
   localDate,
@@ -9,46 +10,19 @@ import {
   timeZone,
   type TimeRange,
 } from "./time.js";
+import { attendanceMonth } from "./validation.js";
 import { WorkSession } from "./work-session.js";
 
 const todayInput = z.strictObject({});
 const historyInput = z.strictObject({
-  month: z
-    .string()
-    .regex(/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/)
-    .optional(),
+  month: attendanceMonth.optional(),
 });
 const checkoutInput = z.strictObject({
   sessionId: z.string().regex(/^[a-f0-9]{24}$/i),
 });
 
-function publicSession(
-  session: Pick<
-    InstanceType<typeof WorkSession>,
-    "_id" | "checkInAt" | "checkOutAt"
-  >,
-) {
-  return {
-    sessionId: session._id.toString(),
-    checkInAt: session.checkInAt,
-    checkOutAt: session.checkOutAt ?? null,
-  };
-}
-
 async function readAttendance(employeeId: string, range: TimeRange) {
-  const rows = await WorkSession.find({
-    employeeId,
-    $or: [
-      { checkOutAt: null },
-      { checkInAt: { $lt: range.end }, checkOutAt: { $gt: range.start } },
-      { checkInAt: range.start, checkOutAt: range.start },
-    ],
-  })
-    .sort({ checkInAt: 1, _id: 1 })
-    .select("checkInAt checkOutAt")
-    .lean()
-    .exec();
-  const sessions = rows.map(publicSession);
+  const sessions = await readWorkSessions(employeeId, range);
   return {
     ...summarizeAttendance(sessions, range),
     activeSession:
