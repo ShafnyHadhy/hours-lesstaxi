@@ -14,6 +14,7 @@ import { createAuthRouter } from "./modules/auth/routes.js";
 import { createSessions, type AuthConfig } from "./modules/auth/session.js";
 import { createAttendanceRouter } from "./modules/attendance/routes.js";
 import { createEmployeeRouter } from "./modules/employees/routes.js";
+import { createReportRouter } from "./modules/reports/routes.js";
 import { userStore, type UserStore } from "./modules/users/user.js";
 
 const notFound: RequestHandler = (_request, response) => {
@@ -86,6 +87,8 @@ export function createApp(
   if (auth) {
     const store = auth.store ?? userStore;
     const sessions = createSessions(auth.config);
+    const attendanceReady = () =>
+      checkDatabaseReady() && (checkAttendanceReady?.() ?? false);
     application.use(
       "/api/auth",
       createAuthRouter(auth.config, store, checkDatabaseReady),
@@ -100,12 +103,15 @@ export function createApp(
     application.use(
       "/api/me",
       createAttendanceRouter(
-        authenticate(
-          store,
-          sessions,
-          () => checkDatabaseReady() && (checkAttendanceReady?.() ?? false),
-        ),
+        authenticate(store, sessions, attendanceReady),
         requireRole("EMPLOYEE"),
+      ),
+    );
+    application.use(
+      "/api/reports",
+      createReportRouter(
+        authenticate(store, sessions, attendanceReady),
+        requireRole("ADMIN"),
       ),
     );
   }
