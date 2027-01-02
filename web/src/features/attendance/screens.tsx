@@ -1,4 +1,9 @@
 import { SessionTable } from "./session-table";
+import { MonthlySummary, DailyBreakdown, DayDetails } from "./monthly";
+import {
+  currentReportingMonth,
+  reportingMonth,
+} from "@/features/reports/selection";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Play, Square } from "lucide-react";
@@ -14,7 +19,7 @@ import {
   completedTime,
   formatDate,
   formatElapsed,
-
+  monthLabel,
   formatTime,
 } from "./format";
 
@@ -95,38 +100,6 @@ function AttendanceError({
         Retry
       </Button>
     </div>
-  );
-}
-
-function SessionList({
-  sessions,
-  timeZone,
-}: {
-  sessions: DaySession[];
-  timeZone: string;
-}) {
-  return (
-    <ul className="attendance-sessions" aria-label="Work sessions">
-      {sessions.map((session) => (
-        <li key={session.sessionId}>
-          <span>
-            <time dateTime={session.start}>
-              {formatTime(session.start, timeZone)}
-            </time>
-            {session.end && (
-              <>
-                {" "}
-                –{" "}
-                <time dateTime={session.end}>
-                  {formatTime(session.end, timeZone)}
-                </time>
-              </>
-            )}
-          </span>
-          <span>{session.status === "OPEN" ? "Open" : "Completed"}</span>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -246,10 +219,21 @@ export function AttendanceToday() {
 
 export function AttendanceHistory() {
   const [month, setMonth] = useState("");
-  const history = useQuery(historyQuery(month));
+  const invalidMonth = Boolean(month) && !reportingMonth.test(month);
+  const history = useQuery({ ...historyQuery(month), enabled: !invalidMonth });
+  const days = history.data?.days ?? [];
+  const segments = days.flatMap((day) => day.sessions);
+  // A session split at midnight contributes only once to the count.
+  const distinct = (status: DaySession["status"]) =>
+    new Set(
+      segments
+        .filter((session) => session.status === status)
+        .map((session) => session.sessionId),
+    ).size;
   return (
     <section aria-labelledby="history-title">
       <h1 id="history-title">Attendance history</h1>
+      <p className="attendance-zone">Sri Lanka time</p>
       <label className="attendance-month">
         Month
         <input
@@ -257,14 +241,19 @@ export function AttendanceHistory() {
           min="1000-01"
           max="9999-12"
           value={month || history.data?.month || ""}
-          onChange={(event) => {
-            const value = event.target.value;
-            if (!value || /^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/.test(value))
-              setMonth(value);
-          }}
+          aria-invalid={invalidMonth}
+          aria-describedby={invalidMonth ? "history-month-error" : undefined}
+          onChange={(event) => setMonth(event.target.value)}
         />
       </label>
-      {history.isPending && <p role="status">Loading history…</p>}
+      {invalidMonth && (
+        <p id="history-month-error" className="auth-error" role="alert">
+          Choose a month from January 1000 through December 9999.
+        </p>
+      )}
+      {!invalidMonth && history.isPending && (
+        <p role="status">Loading history…</p>
+      )}
       {history.isError && (
         <AttendanceError
           error={history.error}
@@ -274,35 +263,54 @@ export function AttendanceHistory() {
       )}
       {history.isSuccess && (
         <>
-          <p className="attendance-zone">{history.data.timeZone}</p>
-          <p className="attendance-total">
-            Completed this month{" "}
-            <strong className="attendance-digits">
-              {completedTime(history.data.completedMs)}
-            </strong>
-          </p>
-          {history.data.days.length === 0 && (
-            <p role="status">No sessions this month.</p>
+          {history.isFetching && <p role="status">Refreshing attendance…</p>}
+          {days.length > 0 && (
+            <MonthlySummary
+              completedMs={history.data.completedMs}
+              summary={{
+                daysWorked: days.filter((day) => day.completedMs > 0).length,
+                completedSessions: distinct("CLOSED"),
+                incompleteSessions: distinct("OPEN"),
+              }}
+            />
           )}
-          {history.data.days.map((day) => (
-            <section key={day.date} className="attendance-card">
-              <div className="attendance-status">
-                <h2>
-                  <time dateTime={day.date}>{formatDate(day.date)}</time>
-                </h2>
-                <p className="attendance-total">
-                  Completed{" "}
-                  <strong className="attendance-digits">
-                    {completedTime(day.completedMs)}
-                  </strong>
-                </p>
-              </div>
-              <SessionList
-                sessions={day.sessions}
-                timeZone={history.data.timeZone}
-              />
+          {distinct("OPEN") > 0 && history.data.activeSession && (
+            <aside className="incomplete-notice">
+              <strong>Session in progress</strong>
+              <p>
+                {formatTime(
+                  history.data.activeSession.checkInAt,
+                  history.data.timeZone,
+                  true,
+                )}{" "}
+                · Excluded from completed time.
+              </p>
+            </aside>
+          )}
+          {history.data.days.length === 0 && (
+            <section className="empty-state" role="status">
+              <h2>No sessions in {monthLabel(history.data.month)}</h2>
+              <p>You have no check-ins for this month.</p>{" "}
+              {history.data.month !== currentReportingMonth() && (
+                <Button variant="outline" onClick={() => setMonth("")}>
+                  View current month
+                </Button>
+              )}
             </section>
-          ))}
+          )}
+          {days.length > 0 && (
+            <DailyBreakdown key={history.data.month}>
+              {days.map((day) => (
+                <DayDetails key={day.date} day={day}>
+                  <SessionTable
+                    sessions={day.sessions}
+                    date={day.date}
+                    timeZone={history.data.timeZone}
+                  />
+                </DayDetails>
+              ))}
+            </DailyBreakdown>
+          )}
         </>
       )}
     </section>
