@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HoursWordmark } from "@/components/hours-brand";
 import { useAccountMutation } from "./session";
@@ -40,17 +41,40 @@ function Field({
   autoComplete: string;
 }) {
   const id = useId();
+  const [visible, setVisible] = useState(false);
+  const isPassword = type === "password";
+  const fieldName =
+    label === "Confirm new password"
+      ? "password confirmation"
+      : label.toLowerCase();
   return (
     <div className="auth-field">
       <label htmlFor={id}>{label}</label>
-      <input
-        {...registration}
-        id={id}
-        type={type}
-        autoComplete={autoComplete}
-        aria-invalid={Boolean(error)}
-        aria-describedby={error ? `${id}-error` : undefined}
-      />
+      <div className={isPassword ? "password-field" : undefined}>
+        <input
+          {...registration}
+          id={id}
+          type={isPassword && visible ? "text" : type}
+          autoComplete={autoComplete}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
+        />
+        {isPassword && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="password-toggle"
+            aria-label={`${visible ? "Hide" : "Show"} ${fieldName}`}
+            onClick={() => setVisible(!visible)}
+          >
+            {visible ? (
+              <EyeOff aria-hidden="true" />
+            ) : (
+              <Eye aria-hidden="true" />
+            )}
+          </Button>
+        )}
+      </div>
       {error && (
         <p className="auth-error" id={`${id}-error`}>
           {error}
@@ -116,7 +140,6 @@ export function SignOut() {
 }
 
 export function Login() {
-  const [showPassword, setShowPassword] = useState(false);
   const login = useAccountMutation("login");
   const {
     register,
@@ -144,17 +167,8 @@ export function Login() {
           label="Password"
           registration={register("password")}
           error={errors.password?.message}
-          type={showPassword ? "text" : "password"}
           autoComplete="current-password"
         />
-        <label className="show-password">
-          <input
-            type="checkbox"
-            checked={showPassword}
-            onChange={(event) => setShowPassword(event.target.checked)}
-          />
-          Show password
-        </label>
         {login.error && (
           <p className="auth-error" role="alert">
             {login.error.message}
