@@ -1,20 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, Route, Routes } from "react-router";
 import { Button } from "@/components/ui/button";
+import { WorkspaceLayout } from "@/components/workspace-layout";
 import { ChangePassword, HoursCard, Login } from "@/features/auth/screens";
 import { sessionQuery } from "@/features/auth/session";
 import {
-  AttendanceLayout,
   AttendanceHistory,
   AttendanceToday,
 } from "@/features/attendance/screens";
-import { AdminLayout, EmployeeList } from "@/features/employees/directory";
+import { EmployeeList } from "@/features/employees/directory";
 import { ReportsPage } from "@/features/reports/screen";
-import {
-  EmployeeCreate,
-  EmployeeEdit,
-  EmployeeProfile,
-} from "@/features/employees/profile";
+import { EmployeeCreate, EmployeeEdit, EmployeeProfile } from "@/features/employees/profile";
 
 export default function App() {
   const session = useQuery(sessionQuery);
@@ -61,12 +57,15 @@ export default function App() {
   if (account.role === "ADMIN") {
     return (
       <Routes>
-        <Route element={<AdminLayout />}>
+        <Route element={<WorkspaceLayout key={account.id} admin />}>
           <Route path="/employees">
             <Route index element={<EmployeeList />} />
             <Route path="new" element={<EmployeeCreate />} />
             <Route path=":id" element={<EmployeeProfile />} />
-            <Route path=":id/edit" element={<EmployeeEdit />} />
+            <Route
+              path=":id/edit"
+              element={<EmployeeEdit />}
+            />
           </Route>
           <Route path="/reports" element={<ReportsPage />} />
         </Route>
@@ -77,7 +76,7 @@ export default function App() {
 
   return (
     <Routes>
-      <Route element={<AttendanceLayout />}>
+      <Route element={<WorkspaceLayout key={account.id} />}>
         <Route path="/today" element={<AttendanceToday />} />
         <Route path="/history" element={<AttendanceHistory />} />
       </Route>

@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { NavLink, Outlet } from "react-router";
 import { Button } from "@/components/ui/button";
-import { SignOut } from "@/features/auth/screens";
 import {
   historyQuery,
   todayQuery,
@@ -43,24 +41,6 @@ function ElapsedTime({
     <p>
       Live elapsed time <strong className="attendance-digits">{elapsed}</strong>
     </p>
-  );
-}
-
-export function AttendanceLayout() {
-  return (
-    <main className="directory attendance">
-      <header className="directory-header">
-        <div>
-          <p className="eyebrow">Hours · LessTaxi</p>
-          <nav className="attendance-nav" aria-label="Attendance">
-            <NavLink to="/today">Today</NavLink>
-            <NavLink to="/history">History</NavLink>
-          </nav>
-        </div>
-        <SignOut />
-      </header>
-      <Outlet />
-    </main>
   );
 }
 

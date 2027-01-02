@@ -6,12 +6,15 @@ import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HoursWordmark } from "@/components/hours-brand";
 import { useAccountMutation } from "./session";
+import { AccountMenu } from "@/components/account-menu";
 
 export function HoursCard({
   title,
   children,
+  account = false,
 }: {
   title: string;
+  account?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -19,6 +22,7 @@ export function HoursCard({
       <section className="status-card" aria-label={title}>
         <header className="auth-heading">
           <HoursWordmark className="auth-wordmark" />
+          {account && <AccountMenu editing={false} />}
         </header>
         {title !== "Hours" && <h1>{title}</h1>}
         {children}
@@ -114,31 +118,6 @@ const changeSchema = z
     },
   );
 
-export function SignOut() {
-  const logout = useAccountMutation("logout");
-
-  return (
-    <div className="sign-out">
-      <Button
-        type="button"
-        variant="secondary"
-        disabled={logout.isPending}
-        onClick={() => logout.mutate({})}
-      >
-        {logout.isPending ? "Signing out…" : "Sign out"}
-      </Button>
-      <p className="auth-hint">
-        Signing out ends your sessions on all devices.
-      </p>
-      {logout.error && (
-        <p className="auth-error" role="alert">
-          {logout.error.message}
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function Login() {
   const login = useAccountMutation("login");
   const {
@@ -193,7 +172,7 @@ export function ChangePassword() {
   });
 
   return (
-    <HoursCard title="Change password">
+    <HoursCard title="Change password" account>
       <p className="description">
         Replace your temporary password to continue. Use at least 15 characters.
       </p>
@@ -231,7 +210,6 @@ export function ChangePassword() {
           {change.isPending ? "Updating…" : "Update password"}
         </Button>
       </form>
-      <SignOut />
     </HoursCard>
   );
 }
