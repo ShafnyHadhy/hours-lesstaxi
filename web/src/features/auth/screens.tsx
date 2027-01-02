@@ -3,6 +3,7 @@ import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { HoursWordmark } from "@/components/hours-brand";
 import { useAccountMutation } from "./session";
 
 export function HoursCard({
@@ -15,8 +16,10 @@ export function HoursCard({
   return (
     <main className="page">
       <section className="status-card" aria-label={title}>
-        <p className="eyebrow">Hours · LessTaxi</p>
-        <h1>{title}</h1>
+        <header className="auth-heading">
+          <HoursWordmark className="auth-wordmark" />
+        </header>
+        {title !== "Hours" && <h1>{title}</h1>}
         {children}
       </section>
     </main>
