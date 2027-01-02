@@ -43,7 +43,7 @@ workSessionSchema.index(
 
 ## HTTP surface
 
-Paths below are relative to /api. Health, authentication, employee management, and personal attendance are implemented. The admin report endpoint is planned for a later sprint.
+Paths below are relative to /api.
 
 | Method and path | Access | Input and success |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ Paths below are relative to /api. Health, authentication, employee management, a
 | GET /me/attendance/today | Employee | 200 with `date`, `timeZone`, `serverTime`, `sessions`, `completedMs`, and current `activeSession`, including an overnight check-in. |
 | POST /me/check-in | Employee | Empty JSON object. 201 with `session` and `activeSession`. |
 | POST /me/check-out | Employee | `sessionId` only. 200 with the closed `session` and null `activeSession`. |
-| GET /reports/attendance | Admin | Required employeeId and month=YYYY-MM. 200 with report for that employee, including inactive profiles. |
+| GET /reports/attendance | Admin | Required `employeeId` (ObjectId) and `month=YYYY-MM` (years 1000–9999). Returns 200 for an active or inactive employee. Invalid filters return 400. Missing employees and admin targets return 404. |
 
 Employee routes require an active admin session with password replacement completed. Profiles expose only the ID, employee code, name, email, phone, department, designation, and active status. Updates apply to active employees and keep the code fixed. Deactivating an already inactive employee returns 204 without changing the session version again. Admin IDs return 404 on employee routes.
 
@@ -74,13 +74,17 @@ Typical daily response for a completed day, shown inside the report’s days arr
   "date": "2026-12-01",
   "completedMs": 26100000,
   "sessions": [
-    {"sessionId":"650000000000000000000001","start":"2026-12-01T03:30:00Z","end":"2026-12-01T07:00:00Z","status":"CLOSED"},
-    {"sessionId":"650000000000000000000002","start":"2026-12-01T07:45:00Z","end":"2026-12-01T11:30:00Z","status":"CLOSED"}
+    {"sessionId":"650000000000000000001001","start":"2026-12-01T03:30:00Z","end":"2026-12-01T07:00:00Z","checkInAt":"2026-12-01T03:30:00Z","checkOutAt":"2026-12-01T07:00:00Z","completedMs":12600000,"status":"CLOSED"},
+    {"sessionId":"650000000000000000001002","start":"2026-12-01T07:45:00Z","end":"2026-12-01T11:30:00Z","checkInAt":"2026-12-01T07:45:00Z","checkOutAt":"2026-12-01T11:30:00Z","completedMs":13500000,"status":"CLOSED"}
   ]
 }
 ```
 
-Report fields: employee summary, month, timeZone, days, completedMs. No worked days means an empty array and zero. Show an unfinished session on its start day only, plus a separate activeSession on the employee screen. Never count the active pointer twice.
+The admin report is read-only and uses the existing admin session, account activity, and first-login guards. Its employee summary includes `id`, `fullName`, `employeeCode`, `department`, `designation`, and `active`. The response also includes `month`, `timeZone`, `days`, and `completedMs`. The sum of daily totals equals the monthly total. Within a day, `start` and `end` describe the allocated segment while `checkInAt` and `checkOutAt` preserve the original timestamps.
+
+The `incompleteSessions` array identifies sessions without checkout that started before the selected month ends. Each entry includes `sessionId`, `checkInAt`, null `checkOutAt`, `status` (`OPEN` or `UNCLOSED` for inactive employees), and `startedBeforeMonth`. Daily rows show an unfinished session only on its start date when that date falls within the month. Earlier check-ins are visible only in the incomplete list for that month. Employee history retains its separate `activeSession` pointer.
+
+`summary.daysWorked` counts dates with positive completed time. `summary.completedSessions` counts distinct closed session IDs represented by the daily rows, including zero-length rows. `summary.incompleteSessions` is the length of the incomplete list. An incomplete record shown in both views counts only once. With no relevant sessions, arrays are empty and durations and counts are zero.
 
 ## Validation and errors
 
@@ -104,7 +108,7 @@ Report fields: employee summary, month, timeZone, days, completedMs. No worked d
 
 Use UTC instants for storage. Construct the month start and next month start in Asia/Colombo. Use a tested zone-aware date library when implementing this rule. Use a half-open interval so an exact midnight checkout cannot add time to two days.
 
-1. Scope by employeeId. Fetch closed sessions with checkInAt before the month end and checkOutAt after the month start. Fetch unfinished records that began during this month for display.
+1. Scope by employeeId. Fetch closed sessions with checkInAt before the month end and checkOutAt after the month start. Retain a zero-length session exactly at the month start. For admin reports, also fetch any session that remains open and started before the month end.
 2. For each closed session set start to the later of checkInAt and month start. Set end to the earlier of checkOutAt and month end.
 3. Until start reaches end, choose the earlier of end and the next local midnight. Add the elapsed milliseconds to that local day. Continue from the cut point.
 4. Sum unrounded daily values to obtain completedMs. Format only for display. Use a duration formatter, not a clock that wraps at 24 hours.

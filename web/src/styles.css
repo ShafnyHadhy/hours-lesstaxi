@@ -412,6 +412,52 @@ h1 {
   }
 }
 
+.report-employees,
+.report-sessions {
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-employees {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.5rem;
+}
+
+.report-employees button {
+  display: grid;
+  width: 100%;
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.report-employees button[aria-pressed="true"] {
+  background: var(--secondary);
+  border-color: var(--primary);
+}
+
+.report-employees button:focus-visible,
+.report-day summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.report-summary dd {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-day summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 0.625rem;
+}
+
 @theme inline {
   --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);

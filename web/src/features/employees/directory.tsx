@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, Outlet } from "react-router";
+import { Link, NavLink, Outlet } from "react-router";
 import { Button } from "@/components/ui/button";
 import { SignOut } from "@/features/auth/screens";
 import { listEmployees } from "./api";
 
-export function EmployeeLayout() {
+export function AdminLayout() {
   return (
     <main className="directory">
       <header className="directory-header">
@@ -13,6 +13,10 @@ export function EmployeeLayout() {
           <Link className="eyebrow directory-brand" to="/employees">
             Hours · LessTaxi
           </Link>
+          <nav className="attendance-nav" aria-label="Admin workspace">
+            <NavLink to="/employees">Employees</NavLink>
+            <NavLink to="/reports">Attendance reports</NavLink>
+          </nav>
         </div>
         <SignOut />
       </header>

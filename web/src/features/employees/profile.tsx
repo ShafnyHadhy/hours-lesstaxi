@@ -335,23 +335,28 @@ export function EmployeeProfile() {
           </div>
         ))}
       </dl>
-      {employee.active && (
-        <div className="employee-actions">
-          <Link className="directory-action" to="edit">
-            Edit employee
-          </Link>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              deactivate.reset();
-              setConfirm(true);
-            }}
-          >
-            Deactivate employee
-          </Button>
-        </div>
-      )}
+      <div className="employee-actions">
+        <Link to={`/reports?employeeId=${employee.id}`}>
+          View attendance report
+        </Link>
+        {employee.active && (
+          <>
+            <Link className="directory-action" to="edit">
+              Edit employee
+            </Link>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                deactivate.reset();
+                setConfirm(true);
+              }}
+            >
+              Deactivate employee
+            </Button>
+          </>
+        )}
+      </div>
       {confirm && (
         <EmployeeDialog
           title="Deactivate employee?"
